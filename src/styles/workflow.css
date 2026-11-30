@@ -318,3 +318,29 @@
   color: #64748b;
 }
 
+
+/* Workflow action buttons */
+
+.workflow-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export-button {
+  padding: 10px 15px;
+  border: 1px solid #2563eb;
+  background: #1d4ed8;
+  color: #ffffff;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.export-button:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+

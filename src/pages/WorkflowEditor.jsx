@@ -14,26 +14,50 @@ import "@xyflow/react/dist/style.css";
 import PropertiesPanel from "../panels/PropertiesPanel";
 import "../styles/workflow.css";
 
+
 const initialNodes = [
   {
     id: "sensor-1",
     type: "default",
     position: { x: 100, y: 140 },
-    data: { label: "Temperature Sensor" },
+    data: {
+      label: "Temperature Sensor",
+      nodeType: "sensor",
+      config: {
+        sensorType: "Temperature",
+        unit: "°C",
+        samplingInterval: 5,
+      },
+    },
   },
   {
     id: "filter-1",
     type: "default",
     position: { x: 400, y: 140 },
-    data: { label: "Temperature Filter" },
+    data: {
+      label: "Temperature Filter",
+      nodeType: "filter",
+      config: {
+        operator: ">",
+        threshold: 30,
+      },
+    },
   },
   {
     id: "alert-1",
     type: "default",
     position: { x: 700, y: 140 },
-    data: { label: "Alert Notification" },
+    data: {
+      label: "Alert Notification",
+      nodeType: "alert",
+      config: {
+        message: "Temperature exceeded the safe limit!",
+        severity: "Warning",
+      },
+    },
   },
 ];
+
 
 const initialEdges = [
   {
@@ -50,6 +74,7 @@ const initialEdges = [
   },
 ];
 
+
 function WorkflowEditor() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [nodes, setNodes, onNodesChange] =
@@ -58,23 +83,53 @@ function WorkflowEditor() {
   const [edges, setEdges, onEdgesChange] =
     useEdgesState(initialEdges);
 
-  const [nodeCounter, setNodeCounter] = useState(1);
+  const [nodeCounter, setNodeCounter] = useState(2);
   
+  
+const isValidConnection = useCallback(
+  (connection) => {
+    const sourceNode = nodes.find(
+      (node) => node.id === connection.source
+    );
 
-  const onConnect = useCallback(
-    (connection) => {
-      setEdges((currentEdges) =>
-        addEdge(
-          {
-            ...connection,
-            animated: true,
-          },
-          currentEdges
-        )
-      );
-    },
-    [setEdges]
-  );
+    const targetNode = nodes.find(
+      (node) => node.id === connection.target
+    );
+
+    if (!sourceNode || !targetNode) {
+      return false;
+    }
+
+    const sourceType = sourceNode.data.nodeType;
+    const targetType = targetNode.data.nodeType;
+
+    return (
+      (sourceType === "sensor" && targetType === "filter") ||
+      (sourceType === "filter" && targetType === "alert")
+    );
+  },
+  [nodes]
+);
+
+const onConnect = useCallback(
+  (connection) => {
+    if (!isValidConnection(connection)) {
+      return;
+    }
+
+    setEdges((currentEdges) =>
+      addEdge(
+        {
+          ...connection,
+          animated: true,
+        },
+        currentEdges
+      )
+    );
+  },
+  [setEdges, isValidConnection]
+);
+
   const onNodeClick = useCallback((event,node)=>{
     setSelectedNode(node);
 
@@ -155,9 +210,165 @@ const addNode = (nodeName) => {
   const resetWorkflow = () => {
     setNodes(initialNodes);
     setEdges(initialEdges);
-    setNodeCounter(1);
+    setNodeCounter(2);
+    setSelectedNode(null);
   };
 
+const validateWorkflow = () => {
+  const errors = [];
+
+  if (nodes.length === 0) {
+    errors.push("Workflow must contain at least one node.");
+  }
+
+  nodes.forEach((node) => {
+    const { label, nodeType, config } = node.data || {};
+
+    if (!label || !label.trim()) {
+      errors.push(`Node ${node.id} is missing a name.`);
+    }
+
+    if (!nodeType) {
+      errors.push(`Node ${node.id} is missing its node type.`);
+      return;
+    }
+
+    if (!config) {
+      errors.push(`Node ${node.id} is missing its configuration.`);
+      return;
+    }
+
+    if (nodeType === "sensor") {
+      if (!config.sensorType || !config.unit) {
+        errors.push(`${label}: Sensor type and unit are required.`);
+      }
+
+      if (
+        config.samplingInterval === "" ||
+        !Number.isFinite(Number(config.samplingInterval)) ||
+        Number(config.samplingInterval) <= 0
+      ) {
+        errors.push(`${label}: Sampling interval must be greater than 0.`);
+      }
+    }
+
+    if (nodeType === "filter") {
+      const validOperators = [">", "<", ">=", "<=", "=="];
+
+      if (!validOperators.includes(config.operator)) {
+        errors.push(`${label}: Select a valid filter operator.`);
+      }
+
+      if (
+        config.threshold === "" ||
+        !Number.isFinite(Number(config.threshold))
+      ) {
+        errors.push(`${label}: Enter a valid filter threshold.`);
+      }
+    }
+
+    if (nodeType === "alert") {
+      if (!config.message || !config.message.trim()) {
+        errors.push(`${label}: Alert message cannot be empty.`);
+      }
+
+      if (!["Info", "Warning", "Critical"].includes(config.severity)) {
+        errors.push(`${label}: Select a valid alert severity.`);
+      }
+    }
+  });
+
+  
+const nodeMap = new Map(
+  nodes.map((node) => [node.id, node])
+);
+
+edges.forEach((edge) => {
+  const sourceNode = nodeMap.get(edge.source);
+  const targetNode = nodeMap.get(edge.target);
+
+  if (!sourceNode || !targetNode) {
+    errors.push(
+      `Connection ${edge.id} has an invalid node reference.`
+    );
+    return;
+  }
+
+  const sourceType = sourceNode.data.nodeType;
+  const targetType = targetNode.data.nodeType;
+
+  const validConnection =
+    (sourceType === "sensor" && targetType === "filter") ||
+    (sourceType === "filter" && targetType === "alert");
+
+  if (!validConnection) {
+    errors.push(
+      `Invalid connection: ${sourceType} cannot connect to ${targetType}.`
+    );
+  }
+});
+
+
+  return errors;
+};
+
+const exportWorkflow = () => {
+  const errors = validateWorkflow();
+
+  if (errors.length > 0) {
+    alert(
+      "Workflow validation failed:\n\n" +
+      errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
+    );
+    return;
+  }
+
+  alert("Workflow validation successful!");
+
+  const exportNodes = nodes.map(
+    ({ id, type, position, data }) => ({
+      id,
+      type,
+      position,
+      data,
+    })
+  );
+
+  const exportEdges = edges.map(
+    ({ id, source, target, sourceHandle, targetHandle }) => ({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+    })
+  );
+
+  const workflowData = {
+    nodes: exportNodes,
+    edges: exportEdges,
+  };
+
+  const jsonData = JSON.stringify(workflowData, null, 2);
+
+  const blob = new Blob([jsonData], {
+    type: "application/json",
+  });
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "nexusflow-workflow.json";
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+};
+
+   
   return (
     <div className="workflow-page">
 
@@ -169,12 +380,22 @@ const addNode = (nodeName) => {
           </p>
         </div>
 
-        <button
-          className="reset-button"
-          onClick={resetWorkflow}
-        >
-          Reset Workflow
-        </button>
+        
+<div className="workflow-actions">
+  <button
+    className="export-button"
+    onClick={exportWorkflow}
+  >
+    Export Workflow
+  </button>
+
+  <button
+    className="reset-button"
+    onClick={resetWorkflow}
+  >
+    Reset Workflow
+  </button>
+</div>
       </div>
 
       <div className="workflow-toolbar">
@@ -208,6 +429,7 @@ const addNode = (nodeName) => {
     <ReactFlow
       nodes={nodes}
       edges={edges}
+      isValidConnection={isValidConnection}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
