@@ -13,6 +13,9 @@ import {
 import "@xyflow/react/dist/style.css";
 import PropertiesPanel from "../panels/PropertiesPanel";
 import "../styles/workflow.css";
+import SensorNode from "../nodes/SensorNode";
+import FilterNode from "../nodes/FilterNode";
+import AlertNode from "../nodes/AlertNode";
 
 
 const initialNodes = [
@@ -72,7 +75,13 @@ const initialEdges = [
     target: "alert-1",
     animated: true,
   },
+
 ];
+const nodeTypes = {
+  sensor: SensorNode,
+  filter: FilterNode,
+  alert: AlertNode,
+};
 
 
 function WorkflowEditor() {
