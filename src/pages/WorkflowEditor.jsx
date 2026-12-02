@@ -1,5 +1,5 @@
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -21,7 +21,7 @@ import AlertNode from "../nodes/AlertNode";
 const initialNodes = [
   {
     id: "sensor-1",
-    type: "default",
+    type: "sensor",
     position: { x: 100, y: 140 },
     data: {
       label: "Temperature Sensor",
@@ -35,7 +35,7 @@ const initialNodes = [
   },
   {
     id: "filter-1",
-    type: "default",
+    type: "filter",
     position: { x: 400, y: 140 },
     data: {
       label: "Temperature Filter",
@@ -48,7 +48,7 @@ const initialNodes = [
   },
   {
     id: "alert-1",
-    type: "default",
+    type: "alert",
     position: { x: 700, y: 140 },
     data: {
       label: "Alert Notification",
@@ -181,7 +181,7 @@ const updateNode = (nodeId, updates) => {
 const addNode = (nodeName) => {
   const newNode = {
     id: `${nodeName.toLowerCase()}-${nodeCounter}`,
-    type: "default",
+    type: nodeName.toLowerCase(),
     position: {
       x: 180 + nodeCounter * 40,
       y: 320 + nodeCounter * 25,
@@ -222,6 +222,38 @@ const addNode = (nodeName) => {
     setNodeCounter(2);
     setSelectedNode(null);
   };
+  const deleteSelectedNode = () => {
+  if (!selectedNode) {
+    return;
+  }
+
+  setNodes((currentNodes) =>
+    currentNodes.filter((node) => node.id !== selectedNode.id)
+  );
+
+  setEdges((currentEdges) =>
+    currentEdges.filter(
+      (edge) =>
+        edge.source !== selectedNode.id &&
+        edge.target !== selectedNode.id
+    )
+  );
+
+  setSelectedNode(null);
+};
+useEffect(() => {
+  const handleKeyDown = (event) => {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      deleteSelectedNode();
+    }
+  };
+
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+  };
+}, [selectedNode]);
 
 const validateWorkflow = () => {
   const errors = [];
@@ -437,7 +469,10 @@ const exportWorkflow = () => {
   <div className="workflow-canvas">
     <ReactFlow
       nodes={nodes}
+      nodeTypes={nodeTypes}
       edges={edges}
+      edgesFocusable={true}
+      elementsSelectable={true}
       isValidConnection={isValidConnection}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
@@ -447,7 +482,7 @@ const exportWorkflow = () => {
       deleteKeyCode={["Backspace", "Delete"]}
       nodesConnectable={true}
       nodesDraggable={true}
-      elementsSelectable={true}
+      
     >
       <Background gap={20} size={1} />
       <Controls />
