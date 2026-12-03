@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -91,6 +91,64 @@ function WorkflowEditor() {
 
   const [edges, setEdges, onEdgesChange] =
     useEdgesState(initialEdges);
+    const historyRef = useRef({
+  past: [],
+  future: [],
+});
+const saveHistory = () => {
+  historyRef.current.past.push({
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    edges: JSON.parse(JSON.stringify(edges)),
+  });
+
+
+  historyRef.current.future = [];
+};
+const undo = () => {
+  const history = historyRef.current;
+
+  if (history.past.length === 0) {
+    return;
+  }
+
+  const previousState = history.past.pop();
+
+  history.future.push({
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    edges: JSON.parse(JSON.stringify(edges)),
+  });
+
+  setNodes(previousState.nodes);
+  setEdges(previousState.edges);
+  setSelectedNode(
+  previousState.nodes.find(
+    (node) => node.id === selectedNode?.id
+  ) || null
+);
+};
+
+const redo = () => {
+  const history = historyRef.current;
+
+  if (history.future.length === 0) {
+    return;
+  }
+
+  const nextState = history.future.pop();
+
+  history.past.push({
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    edges: JSON.parse(JSON.stringify(edges)),
+  });
+
+  setNodes(nextState.nodes);
+  setEdges(nextState.edges);
+  setSelectedNode(
+  nextState.nodes.find(
+    (node) => node.id === selectedNode?.id
+  ) || null
+);
+};
 
   const [nodeCounter, setNodeCounter] = useState(2);
   
@@ -126,6 +184,9 @@ const onConnect = useCallback(
       return;
     }
 
+    saveHistory();
+
+
     setEdges((currentEdges) =>
       addEdge(
         {
@@ -144,8 +205,9 @@ const onConnect = useCallback(
 
   },[]);
   
-const updateNode = (nodeId, updates) => {
-  // Keep compatibility with the existing node name input
+// Keep compatibility with the existing node name input
+  const updateNode = (nodeId, updates) => {
+  
   const updatedData =
     typeof updates === "string"
       ? { label: updates }
@@ -168,6 +230,8 @@ const updateNode = (nodeId, updates) => {
       },
     };
   };
+
+  
 
   setNodes((currentNodes) =>
     currentNodes.map(applyUpdate)
@@ -211,6 +275,7 @@ const addNode = (nodeName) => {
           : {},
     },
   };
+  saveHistory();
 
   setNodes((currentNodes) => [...currentNodes, newNode]);
   setNodeCounter((count) => count + 1);
@@ -226,6 +291,9 @@ const addNode = (nodeName) => {
   if (!selectedNode) {
     return;
   }
+
+  saveHistory();
+  
 
   setNodes((currentNodes) =>
     currentNodes.filter((node) => node.id !== selectedNode.id)
@@ -243,9 +311,47 @@ const addNode = (nodeName) => {
 };
 useEffect(() => {
   const handleKeyDown = (event) => {
-    if (event.key === "Delete" || event.key === "Backspace") {
-      deleteSelectedNode();
+    // Undo: Ctrl + Z
+    if (event.ctrlKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      undo();
+      return;
     }
+
+    // Redo: Ctrl + Y
+    if (event.ctrlKey && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      redo();
+      return;
+    }
+    // Don't delete nodes while typing in input fields
+const target = event.target;
+
+if (
+  target.tagName === "INPUT" ||
+  target.tagName === "TEXTAREA" ||
+  target.tagName === "SELECT" ||
+  target.isContentEditable
+) {
+  return;
+}
+
+    // Delete selected edge or node
+if (event.key === "Delete" || event.key === "Backspace") {
+  const selectedEdges = edges.filter((edge) => edge.selected);
+
+  if (selectedEdges.length > 0) {
+    saveHistory();
+
+    setEdges((currentEdges) =>
+      currentEdges.filter((edge) => !edge.selected)
+    );
+
+    return;
+  }
+
+  deleteSelectedNode();
+}
   };
 
   window.addEventListener("keydown", handleKeyDown);
@@ -253,7 +359,7 @@ useEffect(() => {
   return () => {
     window.removeEventListener("keydown", handleKeyDown);
   };
-}, [selectedNode]);
+}, [selectedNode, nodes, edges]);
 
 const validateWorkflow = () => {
   const errors = [];
@@ -479,7 +585,7 @@ const exportWorkflow = () => {
       onConnect={onConnect}
       onNodeClick={onNodeClick}
       fitView
-      deleteKeyCode={["Backspace", "Delete"]}
+      deleteKeyCode={null}
       nodesConnectable={true}
       nodesDraggable={true}
       
@@ -491,10 +597,10 @@ const exportWorkflow = () => {
   </div>
 
   <PropertiesPanel
-    selectedNode={selectedNode}
-    onUpdateNode={updateNode}
-  />
-
+  selectedNode={selectedNode}
+  onUpdateNode={updateNode}
+  onStartEditing={saveHistory}
+/>
   </div>
       <div className="workflow-footer">
         <span>{nodes.length} nodes</span>

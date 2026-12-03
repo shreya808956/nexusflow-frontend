@@ -1,5 +1,10 @@
 
-function PropertiesPanel({ selectedNode, onUpdateNode }) {
+function PropertiesPanel({
+  selectedNode,
+  onUpdateNode,
+  onStartEditing,
+}) 
+{
   // Show a message when no node is selected
   if (!selectedNode) {
     return (
@@ -61,7 +66,8 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Sensor Type</label>
 
             <select
-              value={config.sensorType || "Temperature"}
+            value={config.sensorType || "Temperature"}
+            onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
@@ -80,7 +86,8 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Measurement Unit</label>
 
             <select
-              value={config.unit || "°C"}
+            value={config.sensorType || "Temperature"}
+            onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
@@ -99,18 +106,19 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
           <div className="property-group">
             <label>Sampling Interval (seconds)</label>
 
-            <input
+           <input
               type="number"
               min="1"
               value={config.samplingInterval ?? 5}
+              onFocus={onStartEditing}
               onChange={(event) =>
-                onUpdateNode(selectedNode.id, {
-                  config: {
-                    samplingInterval: Number(event.target.value),
-                  },
-                })
-              }
-            />
+              onUpdateNode(selectedNode.id, {
+              config: {
+              samplingInterval: Number(event.target.value),
+      },
+    })
+  }
+/>
           </div>
         </>
       )}
@@ -126,7 +134,8 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Comparison Operator</label>
 
             <select
-              value={config.operator ?? ">"}
+            value={config.operator ?? ">"}
+            onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
@@ -147,8 +156,9 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Threshold Value</label>
 
             <input
-              type="number"
-              value={config.threshold ?? 30}
+             type="number"
+             value={config.threshold ?? 30}
+             onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
@@ -172,7 +182,8 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Alert Message</label>
 
             <textarea
-              value={config.message ?? "Temperature exceeded the safe limit!"}
+            value={config.message ?? "Temperature exceeded the safe limit!"}
+            onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
@@ -189,7 +200,8 @@ function PropertiesPanel({ selectedNode, onUpdateNode }) {
             <label>Severity Level</label>
 
             <select
-              value={config.severity ?? "Warning"}
+            value={config.severity ?? "Warning"}
+            onFocus={onStartEditing}
               onChange={(event) =>
                 onUpdateNode(selectedNode.id, {
                   config: {
