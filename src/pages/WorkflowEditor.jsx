@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ReactFlow,
@@ -16,7 +15,6 @@ import "../styles/workflow.css";
 import SensorNode from "../nodes/SensorNode";
 import FilterNode from "../nodes/FilterNode";
 import AlertNode from "../nodes/AlertNode";
-
 
 const initialNodes = [
   {
@@ -61,7 +59,6 @@ const initialNodes = [
   },
 ];
 
-
 const initialEdges = [
   {
     id: "edge-1",
@@ -75,474 +72,489 @@ const initialEdges = [
     target: "alert-1",
     animated: true,
   },
-
 ];
+
 const nodeTypes = {
   sensor: SensorNode,
   filter: FilterNode,
   alert: AlertNode,
 };
 
+const STORAGE_KEY = "nexusflow-workflow";
 
 function WorkflowEditor() {
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [nodes, setNodes, onNodesChange] =
-    useNodesState(initialNodes);
+  // Load a previously saved workflow from the browser.
+  const loadSavedWorkflow = () => {
+    try {
+      const savedWorkflow = localStorage.getItem(STORAGE_KEY);
 
-  const [edges, setEdges, onEdgesChange] =
-    useEdgesState(initialEdges);
-    const historyRef = useRef({
-  past: [],
-  future: [],
-});
-const saveHistory = () => {
-  historyRef.current.past.push({
-    nodes: JSON.parse(JSON.stringify(nodes)),
-    edges: JSON.parse(JSON.stringify(edges)),
-  });
+      if (savedWorkflow) {
+        const parsedWorkflow = JSON.parse(savedWorkflow);
 
-
-  historyRef.current.future = [];
-};
-const undo = () => {
-  const history = historyRef.current;
-
-  if (history.past.length === 0) {
-    return;
-  }
-
-  const previousState = history.past.pop();
-
-  history.future.push({
-    nodes: JSON.parse(JSON.stringify(nodes)),
-    edges: JSON.parse(JSON.stringify(edges)),
-  });
-
-  setNodes(previousState.nodes);
-  setEdges(previousState.edges);
-  setSelectedNode(
-  previousState.nodes.find(
-    (node) => node.id === selectedNode?.id
-  ) || null
-);
-};
-
-const redo = () => {
-  const history = historyRef.current;
-
-  if (history.future.length === 0) {
-    return;
-  }
-
-  const nextState = history.future.pop();
-
-  history.past.push({
-    nodes: JSON.parse(JSON.stringify(nodes)),
-    edges: JSON.parse(JSON.stringify(edges)),
-  });
-
-  setNodes(nextState.nodes);
-  setEdges(nextState.edges);
-  setSelectedNode(
-  nextState.nodes.find(
-    (node) => node.id === selectedNode?.id
-  ) || null
-);
-};
-
-  const [nodeCounter, setNodeCounter] = useState(2);
-  
-  
-const isValidConnection = useCallback(
-  (connection) => {
-    const sourceNode = nodes.find(
-      (node) => node.id === connection.source
-    );
-
-    const targetNode = nodes.find(
-      (node) => node.id === connection.target
-    );
-
-    if (!sourceNode || !targetNode) {
-      return false;
+        // Use saved data only if it has the expected structure.
+        if (
+          Array.isArray(parsedWorkflow.nodes) &&
+          Array.isArray(parsedWorkflow.edges)
+        ) {
+          return parsedWorkflow;
+        }
+      }
+    } catch (error) {
+      console.error("Error loading saved workflow:", error);
     }
 
-    const sourceType = sourceNode.data.nodeType;
-    const targetType = targetNode.data.nodeType;
+    return null;
+  };
 
-    return (
-      (sourceType === "sensor" && targetType === "filter") ||
-      (sourceType === "filter" && targetType === "alert")
-    );
-  },
-  [nodes]
-);
+  const savedWorkflow = loadSavedWorkflow();
 
-const onConnect = useCallback(
-  (connection) => {
-    if (!isValidConnection(connection)) {
+  const [selectedNode, setSelectedNode] = useState(null);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(
+    savedWorkflow?.nodes ?? initialNodes
+  );
+
+  const [edges, setEdges, onEdgesChange] = useEdgesState(
+    savedWorkflow?.edges ?? initialEdges
+  );
+
+  const [nodeCounter, setNodeCounter] = useState(
+    savedWorkflow?.nodeCounter ?? 2
+  );
+
+  const historyRef = useRef({
+    past: [],
+    future: [],
+  });
+
+  // Automatically save the workflow whenever it changes.
+  useEffect(() => {
+    try {
+      const workflowData = {
+        nodes,
+        edges,
+        nodeCounter,
+      };
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(workflowData));
+    } catch (error) {
+      console.error("Error saving workflow:", error);
+    }
+  }, [nodes, edges, nodeCounter]);
+
+  const saveHistory = () => {
+    historyRef.current.past.push({
+      nodes: JSON.parse(JSON.stringify(nodes)),
+      edges: JSON.parse(JSON.stringify(edges)),
+    });
+
+    historyRef.current.future = [];
+  };
+
+  const undo = () => {
+    const history = historyRef.current;
+
+    if (history.past.length === 0) {
       return;
     }
 
-    saveHistory();
+    const previousState = history.past.pop();
 
+    history.future.push({
+      nodes: JSON.parse(JSON.stringify(nodes)),
+      edges: JSON.parse(JSON.stringify(edges)),
+    });
 
-    setEdges((currentEdges) =>
-      addEdge(
-        {
-          ...connection,
-          animated: true,
-        },
-        currentEdges
-      )
+    setNodes(previousState.nodes);
+    setEdges(previousState.edges);
+    setSelectedNode(
+      previousState.nodes.find(
+        (node) => node.id === selectedNode?.id
+      ) || null
     );
-  },
-  [setEdges, isValidConnection]
-);
+  };
 
-  const onNodeClick = useCallback((event,node)=>{
-    setSelectedNode(node);
+  const redo = () => {
+    const history = historyRef.current;
 
-  },[]);
-  
-// Keep compatibility with the existing node name input
-  const updateNode = (nodeId, updates) => {
-  
-  const updatedData =
-    typeof updates === "string"
-      ? { label: updates }
-      : updates;
-
-  const applyUpdate = (node) => {
-    if (node.id !== nodeId) {
-      return node;
+    if (history.future.length === 0) {
+      return;
     }
 
-    return {
-      ...node,
-      data: {
-        ...node.data,
-        ...updatedData,
-        config: {
-          ...(node.data.config || {}),
-          ...(updatedData.config || {}),
+    const nextState = history.future.pop();
+
+    history.past.push({
+      nodes: JSON.parse(JSON.stringify(nodes)),
+      edges: JSON.parse(JSON.stringify(edges)),
+    });
+
+    setNodes(nextState.nodes);
+    setEdges(nextState.edges);
+    setSelectedNode(
+      nextState.nodes.find(
+        (node) => node.id === selectedNode?.id
+      ) || null
+    );
+  };
+
+  const isValidConnection = useCallback(
+    (connection) => {
+      const sourceNode = nodes.find(
+        (node) => node.id === connection.source
+      );
+
+      const targetNode = nodes.find(
+        (node) => node.id === connection.target
+      );
+
+      if (!sourceNode || !targetNode) {
+        return false;
+      }
+
+      const sourceType = sourceNode.data.nodeType;
+      const targetType = targetNode.data.nodeType;
+
+      return (
+        (sourceType === "sensor" && targetType === "filter") ||
+        (sourceType === "filter" && targetType === "alert")
+      );
+    },
+    [nodes]
+  );
+
+  const onConnect = useCallback(
+    (connection) => {
+      if (!isValidConnection(connection)) {
+        return;
+      }
+
+      saveHistory();
+
+      setEdges((currentEdges) =>
+        addEdge(
+          {
+            ...connection,
+            animated: true,
+          },
+          currentEdges
+        )
+      );
+    },
+    [setEdges, isValidConnection]
+  );
+
+  const onNodeClick = useCallback((event, node) => {
+    setSelectedNode(node);
+  }, []);
+
+  // Keep compatibility with the existing node name input.
+  const updateNode = (nodeId, updates) => {
+    const updatedData =
+      typeof updates === "string" ? { label: updates } : updates;
+
+    const applyUpdate = (node) => {
+      if (node.id !== nodeId) {
+        return node;
+      }
+
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          ...updatedData,
+          config: {
+            ...(node.data.config || {}),
+            ...(updatedData.config || {}),
+          },
         },
+      };
+    };
+
+    setNodes((currentNodes) => currentNodes.map(applyUpdate));
+
+    setSelectedNode((currentNode) =>
+      currentNode ? applyUpdate(currentNode) : currentNode
+    );
+  };
+
+  const addNode = (nodeName) => {
+    const newNode = {
+      id: `${nodeName.toLowerCase()}-${nodeCounter}`,
+      type: nodeName.toLowerCase(),
+      position: {
+        x: 180 + nodeCounter * 40,
+        y: 320 + nodeCounter * 25,
+      },
+      data: {
+        label: `${nodeName} ${nodeCounter}`,
+        nodeType: nodeName.toLowerCase(),
+        config:
+          nodeName === "Sensor"
+            ? {
+                sensorType: "Temperature",
+                unit: "°C",
+                samplingInterval: 5,
+              }
+            : nodeName === "Filter"
+              ? {
+                  operator: ">",
+                  threshold: 30,
+                }
+              : nodeName === "Alert"
+                ? {
+                    message: "Temperature exceeded the safe limit!",
+                    severity: "Warning",
+                  }
+                : {},
       },
     };
+
+    saveHistory();
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    setNodeCounter((count) => count + 1);
   };
-
-  
-
-  setNodes((currentNodes) =>
-    currentNodes.map(applyUpdate)
-  );
-
-  setSelectedNode((currentNode) =>
-    currentNode ? applyUpdate(currentNode) : currentNode
-  );
-};
-
-const addNode = (nodeName) => {
-  const newNode = {
-    id: `${nodeName.toLowerCase()}-${nodeCounter}`,
-    type: nodeName.toLowerCase(),
-    position: {
-      x: 180 + nodeCounter * 40,
-      y: 320 + nodeCounter * 25,
-    },
-    data: {
-      label: `${nodeName} ${nodeCounter}`,
-
-      nodeType: nodeName.toLowerCase(),
-
-      config:
-        nodeName === "Sensor"
-          ? {
-              sensorType: "Temperature",
-              unit: "°C",
-              samplingInterval: 5,
-            }
-          : nodeName === "Filter"
-          ? {
-              operator: ">",
-              threshold: 30,
-            }
-          : nodeName === "Alert"
-          ? {
-              message: "Temperature exceeded the safe limit!",
-              severity: "Warning",
-            }
-          : {},
-    },
-  };
-  saveHistory();
-
-  setNodes((currentNodes) => [...currentNodes, newNode]);
-  setNodeCounter((count) => count + 1);
-};
 
   const resetWorkflow = () => {
     setNodes(initialNodes);
     setEdges(initialEdges);
     setNodeCounter(2);
     setSelectedNode(null);
+    historyRef.current = { past: [], future: [] };
   };
+
   const deleteSelectedNode = () => {
-  if (!selectedNode) {
-    return;
-  }
-
-  saveHistory();
-  
-
-  setNodes((currentNodes) =>
-    currentNodes.filter((node) => node.id !== selectedNode.id)
-  );
-
-  setEdges((currentEdges) =>
-    currentEdges.filter(
-      (edge) =>
-        edge.source !== selectedNode.id &&
-        edge.target !== selectedNode.id
-    )
-  );
-
-  setSelectedNode(null);
-};
-useEffect(() => {
-  const handleKeyDown = (event) => {
-    // Undo: Ctrl + Z
-    if (event.ctrlKey && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      undo();
+    if (!selectedNode) {
       return;
     }
 
-    // Redo: Ctrl + Y
-    if (event.ctrlKey && event.key.toLowerCase() === "y") {
-      event.preventDefault();
-      redo();
-      return;
-    }
-    // Don't delete nodes while typing in input fields
-const target = event.target;
-
-if (
-  target.tagName === "INPUT" ||
-  target.tagName === "TEXTAREA" ||
-  target.tagName === "SELECT" ||
-  target.isContentEditable
-) {
-  return;
-}
-
-    // Delete selected edge or node
-if (event.key === "Delete" || event.key === "Backspace") {
-  const selectedEdges = edges.filter((edge) => edge.selected);
-
-  if (selectedEdges.length > 0) {
     saveHistory();
 
+    setNodes((currentNodes) =>
+      currentNodes.filter((node) => node.id !== selectedNode.id)
+    );
+
     setEdges((currentEdges) =>
-      currentEdges.filter((edge) => !edge.selected)
+      currentEdges.filter(
+        (edge) =>
+          edge.source !== selectedNode.id &&
+          edge.target !== selectedNode.id
+      )
     );
 
-    return;
-  }
-
-  deleteSelectedNode();
-}
+    setSelectedNode(null);
   };
 
-  window.addEventListener("keydown", handleKeyDown);
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      // Undo: Ctrl + Z.
+      if (event.ctrlKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undo();
+        return;
+      }
 
-  return () => {
-    window.removeEventListener("keydown", handleKeyDown);
-  };
-}, [selectedNode, nodes, edges]);
+      // Redo: Ctrl + Y.
+      if (event.ctrlKey && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+        return;
+      }
 
-const validateWorkflow = () => {
-  const errors = [];
+      // Don't delete nodes while typing in input fields.
+      const target = event.target;
 
-  if (nodes.length === 0) {
-    errors.push("Workflow must contain at least one node.");
-  }
+      if (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable
+      ) {
+        return;
+      }
 
-  nodes.forEach((node) => {
-    const { label, nodeType, config } = node.data || {};
+      // Delete selected edge or node.
+      if (event.key === "Delete" || event.key === "Backspace") {
+        const selectedEdges = edges.filter((edge) => edge.selected);
 
-    if (!label || !label.trim()) {
-      errors.push(`Node ${node.id} is missing a name.`);
+        if (selectedEdges.length > 0) {
+          saveHistory();
+          setEdges((currentEdges) =>
+            currentEdges.filter((edge) => !edge.selected)
+          );
+          return;
+        }
+
+        deleteSelectedNode();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedNode, nodes, edges]);
+
+  const validateWorkflow = () => {
+    const errors = [];
+
+    if (nodes.length === 0) {
+      errors.push("Workflow must contain at least one node.");
     }
 
-    if (!nodeType) {
-      errors.push(`Node ${node.id} is missing its node type.`);
+    nodes.forEach((node) => {
+      const { label, nodeType, config } = node.data || {};
+
+      if (!label || !label.trim()) {
+        errors.push(`Node ${node.id} is missing a name.`);
+      }
+
+      if (!nodeType) {
+        errors.push(`Node ${node.id} is missing its node type.`);
+        return;
+      }
+
+      if (!config) {
+        errors.push(`Node ${node.id} is missing its configuration.`);
+        return;
+      }
+
+      if (nodeType === "sensor") {
+        if (!config.sensorType || !config.unit) {
+          errors.push(`${label}: Sensor type and unit are required.`);
+        }
+
+        if (
+          config.samplingInterval === "" ||
+          !Number.isFinite(Number(config.samplingInterval)) ||
+          Number(config.samplingInterval) <= 0
+        ) {
+          errors.push(`${label}: Sampling interval must be greater than 0.`);
+        }
+      }
+
+      if (nodeType === "filter") {
+        const validOperators = [">", "<", ">=", "<=", "=="];
+
+        if (!validOperators.includes(config.operator)) {
+          errors.push(`${label}: Select a valid filter operator.`);
+        }
+
+        if (
+          config.threshold === "" ||
+          !Number.isFinite(Number(config.threshold))
+        ) {
+          errors.push(`${label}: Enter a valid filter threshold.`);
+        }
+      }
+
+      if (nodeType === "alert") {
+        if (!config.message || !config.message.trim()) {
+          errors.push(`${label}: Alert message cannot be empty.`);
+        }
+
+        if (!["Info", "Warning", "Critical"].includes(config.severity)) {
+          errors.push(`${label}: Select a valid alert severity.`);
+        }
+      }
+    });
+
+    const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+
+    edges.forEach((edge) => {
+      const sourceNode = nodeMap.get(edge.source);
+      const targetNode = nodeMap.get(edge.target);
+
+      if (!sourceNode || !targetNode) {
+        errors.push(
+          `Connection ${edge.id} has an invalid node reference.`
+        );
+        return;
+      }
+
+      const sourceType = sourceNode.data.nodeType;
+      const targetType = targetNode.data.nodeType;
+
+      const validConnection =
+        (sourceType === "sensor" && targetType === "filter") ||
+        (sourceType === "filter" && targetType === "alert");
+
+      if (!validConnection) {
+        errors.push(
+          `Invalid connection: ${sourceType} cannot connect to ${targetType}.`
+        );
+      }
+    });
+
+    return errors;
+  };
+
+  const exportWorkflow = () => {
+    const errors = validateWorkflow();
+
+    if (errors.length > 0) {
+      alert(
+        "Workflow validation failed:\n\n" +
+          errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
+      );
       return;
     }
 
-    if (!config) {
-      errors.push(`Node ${node.id} is missing its configuration.`);
-      return;
-    }
+    alert("Workflow validation successful!");
 
-    if (nodeType === "sensor") {
-      if (!config.sensorType || !config.unit) {
-        errors.push(`${label}: Sensor type and unit are required.`);
-      }
-
-      if (
-        config.samplingInterval === "" ||
-        !Number.isFinite(Number(config.samplingInterval)) ||
-        Number(config.samplingInterval) <= 0
-      ) {
-        errors.push(`${label}: Sampling interval must be greater than 0.`);
-      }
-    }
-
-    if (nodeType === "filter") {
-      const validOperators = [">", "<", ">=", "<=", "=="];
-
-      if (!validOperators.includes(config.operator)) {
-        errors.push(`${label}: Select a valid filter operator.`);
-      }
-
-      if (
-        config.threshold === "" ||
-        !Number.isFinite(Number(config.threshold))
-      ) {
-        errors.push(`${label}: Enter a valid filter threshold.`);
-      }
-    }
-
-    if (nodeType === "alert") {
-      if (!config.message || !config.message.trim()) {
-        errors.push(`${label}: Alert message cannot be empty.`);
-      }
-
-      if (!["Info", "Warning", "Critical"].includes(config.severity)) {
-        errors.push(`${label}: Select a valid alert severity.`);
-      }
-    }
-  });
-
-  
-const nodeMap = new Map(
-  nodes.map((node) => [node.id, node])
-);
-
-edges.forEach((edge) => {
-  const sourceNode = nodeMap.get(edge.source);
-  const targetNode = nodeMap.get(edge.target);
-
-  if (!sourceNode || !targetNode) {
-    errors.push(
-      `Connection ${edge.id} has an invalid node reference.`
-    );
-    return;
-  }
-
-  const sourceType = sourceNode.data.nodeType;
-  const targetType = targetNode.data.nodeType;
-
-  const validConnection =
-    (sourceType === "sensor" && targetType === "filter") ||
-    (sourceType === "filter" && targetType === "alert");
-
-  if (!validConnection) {
-    errors.push(
-      `Invalid connection: ${sourceType} cannot connect to ${targetType}.`
-    );
-  }
-});
-
-
-  return errors;
-};
-
-const exportWorkflow = () => {
-  const errors = validateWorkflow();
-
-  if (errors.length > 0) {
-    alert(
-      "Workflow validation failed:\n\n" +
-      errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
-    );
-    return;
-  }
-
-  alert("Workflow validation successful!");
-
-  const exportNodes = nodes.map(
-    ({ id, type, position, data }) => ({
+    const exportNodes = nodes.map(({ id, type, position, data }) => ({
       id,
       type,
       position,
       data,
-    })
-  );
+    }));
 
-  const exportEdges = edges.map(
-    ({ id, source, target, sourceHandle, targetHandle }) => ({
-      id,
-      source,
-      target,
-      sourceHandle,
-      targetHandle,
-    })
-  );
+    const exportEdges = edges.map(
+      ({ id, source, target, sourceHandle, targetHandle }) => ({
+        id,
+        source,
+        target,
+        sourceHandle,
+        targetHandle,
+      })
+    );
 
-  const workflowData = {
-    nodes: exportNodes,
-    edges: exportEdges,
+    const workflowData = {
+      nodes: exportNodes,
+      edges: exportEdges,
+    };
+
+    const jsonData = JSON.stringify(workflowData, null, 2);
+    const blob = new Blob([jsonData], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nexusflow-workflow.json";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
-  const jsonData = JSON.stringify(workflowData, null, 2);
-
-  const blob = new Blob([jsonData], {
-    type: "application/json",
-  });
-
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "nexusflow-workflow.json";
-
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  URL.revokeObjectURL(url);
-};
-
-   
   return (
     <div className="workflow-page">
-
       <div className="workflow-heading">
         <div>
           <h1>Workflow Builder</h1>
-          <p>
-            Design, connect and manage your IoT workflows.
-          </p>
+          <p>Design, connect and manage your IoT workflows.</p>
         </div>
 
-        
-<div className="workflow-actions">
-  <button
-    className="export-button"
-    onClick={exportWorkflow}
-  >
-    Export Workflow
-  </button>
+        <div className="workflow-actions">
+          <button className="export-button" onClick={exportWorkflow}>
+            Export Workflow
+          </button>
 
-  <button
-    className="reset-button"
-    onClick={resetWorkflow}
-  >
-    Reset Workflow
-  </button>
-</div>
+          <button className="reset-button" onClick={resetWorkflow}>
+            Reset Workflow
+          </button>
+        </div>
       </div>
 
       <div className="workflow-toolbar">
@@ -571,43 +583,41 @@ const exportWorkflow = () => {
       </div>
 
       <div className="workflow-workspace">
+        <div className="workflow-canvas">
+          <ReactFlow
+            nodes={nodes}
+            nodeTypes={nodeTypes}
+            edges={edges}
+            edgesFocusable={true}
+            elementsSelectable={true}
+            isValidConnection={isValidConnection}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={onNodeClick}
+            fitView
+            deleteKeyCode={null}
+            nodesConnectable={true}
+            nodesDraggable={true}
+          >
+            <Background gap={20} size={1} />
+            <Controls />
+            <MiniMap />
+          </ReactFlow>
+        </div>
 
-  <div className="workflow-canvas">
-    <ReactFlow
-      nodes={nodes}
-      nodeTypes={nodeTypes}
-      edges={edges}
-      edgesFocusable={true}
-      elementsSelectable={true}
-      isValidConnection={isValidConnection}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onConnect={onConnect}
-      onNodeClick={onNodeClick}
-      fitView
-      deleteKeyCode={null}
-      nodesConnectable={true}
-      nodesDraggable={true}
-      
-    >
-      <Background gap={20} size={1} />
-      <Controls />
-      <MiniMap />
-    </ReactFlow>
-  </div>
+        <PropertiesPanel
+          selectedNode={selectedNode}
+          onUpdateNode={updateNode}
+          onStartEditing={saveHistory}
+        />
+      </div>
 
-  <PropertiesPanel
-  selectedNode={selectedNode}
-  onUpdateNode={updateNode}
-  onStartEditing={saveHistory}
-/>
-  </div>
       <div className="workflow-footer">
         <span>{nodes.length} nodes</span>
         <span>{edges.length} connections</span>
         <span className="canvas-status">Canvas ready</span>
       </div>
-
     </div>
   );
 }
