@@ -622,4 +622,4 @@ function WorkflowEditor() {
   );
 }
 
-export default WorkflowEditor;
+export default WorkflowEditor

@@ -1,23 +1,42 @@
+
+import { useState } from "react";
+
 import WorkflowEditor from "./pages/WorkflowEditor";
+import WorkflowList from "./pages/WorkflowList";
+
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
+
+import { WorkflowProvider } from "./workflows/WorkflowContext";
+
 import "./App.css";
 
 function App() {
+  const [activePage, setActivePage] = useState("overview");
+
   return (
-    <div className="app-container">
+    <WorkflowProvider>
+      <div className="app-container">
 
-      <Sidebar />
+        <Sidebar
+          activePage={activePage}
+          setActivePage={setActivePage}
+        />
 
-      <main className="main-container">
+        <main className="main-container">
 
-        <Navbar />
+          <Navbar />
 
-        <WorkflowEditor />
+          {activePage === "workflows" ? (
+            <WorkflowList />
+          ) : (
+            <WorkflowEditor />
+          )}
 
-      </main>
+        </main>
 
-    </div>
+      </div>
+    </WorkflowProvider>
   );
 }
 

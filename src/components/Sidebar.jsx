@@ -8,7 +8,7 @@ import {
   Zap
 } from "lucide-react";
 
-function Sidebar() {
+function Sidebar({ activePage, setActivePage }) {
   return (
     <aside className="sidebar">
 
@@ -22,12 +22,18 @@ function Sidebar() {
       <div className="sidebar-menu">
         <p className="menu-title">WORKSPACE</p>
 
-        <div className="menu-item active">
+        <div
+          className={`menu-item ${activePage === "overview" ? "active" : ""}`}
+          onClick={() => setActivePage("overview")}
+        >
           <LayoutDashboard size={19} />
           <span>Overview</span>
         </div>
 
-        <div className="menu-item">
+        <div
+          className={`menu-item ${activePage === "workflows" ? "active" : ""}`}
+          onClick={() => setActivePage("workflows")}
+        >
           <Workflow size={19} />
           <span>Workflows</span>
         </div>
