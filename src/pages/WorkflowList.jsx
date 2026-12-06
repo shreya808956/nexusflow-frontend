@@ -2,8 +2,8 @@
 import { useWorkflows } from "../workflows/WorkflowContext";
 import { Workflow, Calendar, Trash2 } from "lucide-react";
 
-function WorkflowList() {
-  const { workflows, deleteWorkflow } = useWorkflows();
+function WorkflowList({ onOpenWorkflow }) {
+  const { workflows, deleteWorkflow, openWorkflow } = useWorkflows();
 
   return (
     <div className="workflow-list-page">
@@ -46,24 +46,39 @@ function WorkflowList() {
               </p>
 
               <div className="workflow-card-footer">
+
                 <span>
                   {workflow.nodes.length} Nodes
                 </span>
 
-                <button
-  onClick={() => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete "${workflow.name}"?`
-    );
+                <div className="workflow-card-actions">
 
-    if (confirmDelete) {
-      deleteWorkflow(workflow.id);
-    }
-  }}
->
-  <Trash2 size={16} />
-  Delete
-</button>
+                  <button
+                    onClick={() => {
+                      openWorkflow(workflow.id);
+                      onOpenWorkflow();
+                    }}
+                  >
+                    Open
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const confirmDelete = window.confirm(
+                        `Are you sure you want to delete "${workflow.name}"?`
+                      );
+
+                      if (confirmDelete) {
+                        deleteWorkflow(workflow.id);
+                      }
+                    }}
+                  >
+                    <Trash2 size={16} />
+                    Delete
+                  </button>
+
+                </div>
+
               </div>
 
             </div>

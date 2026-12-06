@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkflows } from "../workflows/WorkflowContext";
 import {
   ReactFlow,
   Background,
@@ -15,6 +16,7 @@ import "../styles/workflow.css";
 import SensorNode from "../nodes/SensorNode";
 import FilterNode from "../nodes/FilterNode";
 import AlertNode from "../nodes/AlertNode";
+
 
 const initialNodes = [
   {
@@ -80,67 +82,87 @@ const nodeTypes = {
   alert: AlertNode,
 };
 
+
+ 
 const STORAGE_KEY = "nexusflow-workflow";
 
 function WorkflowEditor() {
-  // Load a previously saved workflow from the browser.
-  const loadSavedWorkflow = () => {
-    try {
-      const savedWorkflow = localStorage.getItem(STORAGE_KEY);
+  const { workflows, activeWorkflowId, setWorkflows } = useWorkflows();
 
-      if (savedWorkflow) {
-        const parsedWorkflow = JSON.parse(savedWorkflow);
-
-        // Use saved data only if it has the expected structure.
-        if (
-          Array.isArray(parsedWorkflow.nodes) &&
-          Array.isArray(parsedWorkflow.edges)
-        ) {
-          return parsedWorkflow;
-        }
-      }
-    } catch (error) {
-      console.error("Error loading saved workflow:", error);
-    }
-
-    return null;
-  };
-
-  const savedWorkflow = loadSavedWorkflow();
+  const activeWorkflow = workflows.find(
+    (workflow) => workflow.id === activeWorkflowId
+  );
 
   const [selectedNode, setSelectedNode] = useState(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
-    savedWorkflow?.nodes ?? initialNodes
+    activeWorkflow?.nodes ?? initialNodes
   );
 
   const [edges, setEdges, onEdgesChange] = useEdgesState(
-    savedWorkflow?.edges ?? initialEdges
+    activeWorkflow?.edges ?? initialEdges
   );
 
   const [nodeCounter, setNodeCounter] = useState(
-    savedWorkflow?.nodeCounter ?? 2
+    activeWorkflow?.nodeCounter ?? 2
   );
+
 
   const historyRef = useRef({
     past: [],
     future: [],
   });
+  const pendingWorkflowLoadRef = useRef(null);
 
-  // Automatically save the workflow whenever it changes.
-  useEffect(() => {
-    try {
-      const workflowData = {
-        nodes,
-        edges,
-        nodeCounter,
-      };
+ 
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(workflowData));
-    } catch (error) {
-      console.error("Error saving workflow:", error);
-    }
-  }, [nodes, edges, nodeCounter]);
+// Load the selected workflow whenever it changes.
+useEffect(() => {
+  if (!activeWorkflowId || !activeWorkflow) {
+    return;
+  }
+
+  pendingWorkflowLoadRef.current = activeWorkflowId;
+
+  setNodes(activeWorkflow.nodes ?? initialNodes);
+  setEdges(activeWorkflow.edges ?? initialEdges);
+  setNodeCounter(activeWorkflow.nodeCounter ?? 2);
+
+  setSelectedNode(null);
+
+  historyRef.current = {
+    past: [],
+    future: [],
+  };
+}, [activeWorkflowId]);
+
+// Automatically save changes to the active workflow.
+useEffect(() => {
+  if (!activeWorkflowId) {
+    return;
+  }
+
+  if (pendingWorkflowLoadRef.current === activeWorkflowId) {
+    pendingWorkflowLoadRef.current = null;
+    return;
+  }
+
+  setWorkflows((currentWorkflows) =>
+    currentWorkflows.map((workflow) =>
+      workflow.id === activeWorkflowId
+        ? {
+            ...workflow,
+            nodes,
+            edges,
+            nodeCounter,
+            updatedAt: new Date().toISOString(),
+          }
+        : workflow
+    )
+  );
+}, [nodes, edges, nodeCounter, activeWorkflowId, setWorkflows]);
+
+
 
   const saveHistory = () => {
     historyRef.current.past.push({

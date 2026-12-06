@@ -28,10 +28,12 @@ function App() {
           <Navbar />
 
           {activePage === "workflows" ? (
-            <WorkflowList />
+          <WorkflowList
+          onOpenWorkflow={() => setActivePage("overview")}
+          />
           ) : (
-            <WorkflowEditor />
-          )}
+          <WorkflowEditor />
+)}
 
         </main>
 
