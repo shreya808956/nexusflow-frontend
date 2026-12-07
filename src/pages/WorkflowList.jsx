@@ -3,7 +3,13 @@ import { useWorkflows } from "../workflows/WorkflowContext";
 import { Workflow, Calendar, Trash2 } from "lucide-react";
 
 function WorkflowList({ onOpenWorkflow }) {
-  const { workflows, deleteWorkflow, openWorkflow } = useWorkflows();
+  const {
+  workflows,
+  deleteWorkflow,
+  openWorkflow,
+  renameWorkflow,
+  duplicateWorkflow,
+} = useWorkflows();
 
   return (
     <div className="workflow-list-page">
@@ -61,6 +67,20 @@ function WorkflowList({ onOpenWorkflow }) {
                   >
                     Open
                   </button>
+                  <button
+                     onClick={() => {
+                       const newName = window.prompt(
+                       "Enter new workflow name:",
+                        workflow.name
+                        );
+
+                     if (newName !== null && newName.trim()) {
+                         renameWorkflow(workflow.id, newName);
+                        }
+              }}
+          >
+        Rename
+</button>
 
                   <button
                     onClick={() => {
@@ -76,6 +96,13 @@ function WorkflowList({ onOpenWorkflow }) {
                     <Trash2 size={16} />
                     Delete
                   </button>
+                  <button
+                    onClick={() => {
+                    duplicateWorkflow(workflow.id);
+              }}
+>
+  Duplicate
+</button>
 
                 </div>
 

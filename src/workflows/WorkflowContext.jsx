@@ -135,6 +135,51 @@ export function WorkflowProvider({ children }) {
       setActiveWorkflowId(remainingWorkflows[0]?.id ?? null);
     }
   };
+  // Rename an existing workflow
+const renameWorkflow = (workflowId, newName) => {
+  const trimmedName = newName.trim();
+
+  if (!trimmedName) {
+    return;
+  }
+
+  setWorkflows((currentWorkflows) =>
+    currentWorkflows.map((workflow) =>
+      workflow.id === workflowId
+        ? {
+            ...workflow,
+            name: trimmedName,
+            updatedAt: new Date().toISOString(),
+          }
+        : workflow
+    )
+  );
+};
+// Duplicate an existing workflow
+const duplicateWorkflow = (workflowId) => {
+  const originalWorkflow = workflows.find(
+    (workflow) => workflow.id === workflowId
+  );
+
+  if (!originalWorkflow) {
+    return;
+  }
+
+  const newWorkflow = {
+    ...originalWorkflow,
+    id: crypto.randomUUID(),
+    name: `${originalWorkflow.name} Copy`,
+    nodes: JSON.parse(JSON.stringify(originalWorkflow.nodes)),
+    edges: JSON.parse(JSON.stringify(originalWorkflow.edges)),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  setWorkflows((currentWorkflows) => [
+    ...currentWorkflows,
+    newWorkflow,
+  ]);
+};
 
   return (
     <WorkflowContext.Provider
@@ -146,6 +191,8 @@ export function WorkflowProvider({ children }) {
         createWorkflow,
         openWorkflow,
         deleteWorkflow,
+        renameWorkflow,
+        duplicateWorkflow,
       }}
     >
       {children}
