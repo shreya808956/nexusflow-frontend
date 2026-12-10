@@ -1,5 +1,7 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkflows } from "../workflows/WorkflowContext";
+
 import {
   ReactFlow,
   Background,
@@ -13,10 +15,10 @@ import {
 import "@xyflow/react/dist/style.css";
 import PropertiesPanel from "../panels/PropertiesPanel";
 import "../styles/workflow.css";
+
 import SensorNode from "../nodes/SensorNode";
 import FilterNode from "../nodes/FilterNode";
 import AlertNode from "../nodes/AlertNode";
-
 
 const initialNodes = [
   {
@@ -60,8 +62,8 @@ const initialNodes = [
     },
   },
 ];
-
-const initialEdges = [
+const initialEdges=[
+ 
   {
     id: "edge-1",
     source: "sensor-1",
@@ -82,12 +84,15 @@ const nodeTypes = {
   alert: AlertNode,
 };
 
-
- 
 const STORAGE_KEY = "nexusflow-workflow";
 
 function WorkflowEditor() {
-  const { workflows, activeWorkflowId, setWorkflows } = useWorkflows();
+  const {
+    workflows,
+    activeWorkflowId,
+    setWorkflows,
+    setActiveWorkflowId,
+  } = useWorkflows();
 
   const activeWorkflow = workflows.find(
     (workflow) => workflow.id === activeWorkflowId
@@ -107,62 +112,59 @@ function WorkflowEditor() {
     activeWorkflow?.nodeCounter ?? 2
   );
 
-
   const historyRef = useRef({
     past: [],
     future: [],
   });
+
   const pendingWorkflowLoadRef = useRef(null);
+  const importFileRef = useRef(null);
 
- 
+  // Load the selected workflow whenever it changes.
+  useEffect(() => {
+    if (!activeWorkflowId || !activeWorkflow) {
+      return;
+    }
 
-// Load the selected workflow whenever it changes.
-useEffect(() => {
-  if (!activeWorkflowId || !activeWorkflow) {
-    return;
-  }
+    pendingWorkflowLoadRef.current = activeWorkflowId;
 
-  pendingWorkflowLoadRef.current = activeWorkflowId;
+    setNodes(activeWorkflow.nodes ?? initialNodes);
+    setEdges(activeWorkflow.edges ?? initialEdges);
+    setNodeCounter(activeWorkflow.nodeCounter ?? 2);
 
-  setNodes(activeWorkflow.nodes ?? initialNodes);
-  setEdges(activeWorkflow.edges ?? initialEdges);
-  setNodeCounter(activeWorkflow.nodeCounter ?? 2);
+    setSelectedNode(null);
 
-  setSelectedNode(null);
+    historyRef.current = {
+      past: [],
+      future: [],
+    };
+  }, [activeWorkflowId]);
 
-  historyRef.current = {
-    past: [],
-    future: [],
-  };
-}, [activeWorkflowId]);
+  // Automatically save changes to the active workflow.
+  useEffect(() => {
+    if (!activeWorkflowId) {
+      return;
+    }
 
-// Automatically save changes to the active workflow.
-useEffect(() => {
-  if (!activeWorkflowId) {
-    return;
-  }
+    if (pendingWorkflowLoadRef.current === activeWorkflowId) {
+      pendingWorkflowLoadRef.current = null;
+      return;
+    }
 
-  if (pendingWorkflowLoadRef.current === activeWorkflowId) {
-    pendingWorkflowLoadRef.current = null;
-    return;
-  }
-
-  setWorkflows((currentWorkflows) =>
-    currentWorkflows.map((workflow) =>
-      workflow.id === activeWorkflowId
-        ? {
-            ...workflow,
-            nodes,
-            edges,
-            nodeCounter,
-            updatedAt: new Date().toISOString(),
-          }
-        : workflow
-    )
-  );
-}, [nodes, edges, nodeCounter, activeWorkflowId, setWorkflows]);
-
-
+    setWorkflows((currentWorkflows) =>
+      currentWorkflows.map((workflow) =>
+        workflow.id === activeWorkflowId
+          ? {
+              ...workflow,
+              nodes,
+              edges,
+              nodeCounter,
+              updatedAt: new Date().toISOString(),
+            }
+          : workflow
+      )
+    );
+  }, [nodes, edges, nodeCounter, activeWorkflowId, setWorkflows]);
 
   const saveHistory = () => {
     historyRef.current.past.push({
@@ -189,6 +191,7 @@ useEffect(() => {
 
     setNodes(previousState.nodes);
     setEdges(previousState.edges);
+
     setSelectedNode(
       previousState.nodes.find(
         (node) => node.id === selectedNode?.id
@@ -212,6 +215,7 @@ useEffect(() => {
 
     setNodes(nextState.nodes);
     setEdges(nextState.edges);
+
     setSelectedNode(
       nextState.nodes.find(
         (node) => node.id === selectedNode?.id
@@ -332,6 +336,7 @@ useEffect(() => {
     };
 
     saveHistory();
+
     setNodes((currentNodes) => [...currentNodes, newNode]);
     setNodeCounter((count) => count + 1);
   };
@@ -341,7 +346,11 @@ useEffect(() => {
     setEdges(initialEdges);
     setNodeCounter(2);
     setSelectedNode(null);
-    historyRef.current = { past: [], future: [] };
+
+    historyRef.current = {
+      past: [],
+      future: [],
+    };
   };
 
   const deleteSelectedNode = () => {
@@ -400,9 +409,11 @@ useEffect(() => {
 
         if (selectedEdges.length > 0) {
           saveHistory();
+
           setEdges((currentEdges) =>
             currentEdges.filter((edge) => !edge.selected)
           );
+
           return;
         }
 
@@ -451,7 +462,9 @@ useEffect(() => {
           !Number.isFinite(Number(config.samplingInterval)) ||
           Number(config.samplingInterval) <= 0
         ) {
-          errors.push(`${label}: Sampling interval must be greater than 0.`);
+          errors.push(
+            `${label}: Sampling interval must be greater than 0.`
+          );
         }
       }
 
@@ -557,7 +570,64 @@ useEffect(() => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+
     URL.revokeObjectURL(url);
+  };
+
+  // Import workflow from a JSON file.
+  const importWorkflow = (event) => {
+    const file = event.target.files[0];
+
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      try {
+        const importedData = JSON.parse(e.target.result);
+
+        // Check whether the JSON contains valid workflow data.
+        if (
+          !Array.isArray(importedData.nodes) ||
+          !Array.isArray(importedData.edges)
+        ) {
+          throw new Error("Invalid workflow file format.");
+        }
+
+        // Create a new workflow using the imported data.
+        const newWorkflow = {
+          id: crypto.randomUUID(),
+          name: file.name.replace(/\.json$/i, ""),
+          nodes: importedData.nodes,
+          edges: importedData.edges,
+          nodeCounter: importedData.nodes.length + 1,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        setWorkflows((currentWorkflows) => [
+          ...currentWorkflows,
+          newWorkflow,
+        ]);
+
+        setActiveWorkflowId(newWorkflow.id);
+
+        alert("Workflow imported successfully!");
+      } catch (error) {
+        alert(
+          "Unable to import workflow. Please select a valid JSON file."
+        );
+
+        console.error("Import error:", error);
+      }
+
+      // Allow importing the same file again.
+      event.target.value = "";
+    };
+
+    reader.readAsText(file);
   };
 
   return (
@@ -569,6 +639,21 @@ useEffect(() => {
         </div>
 
         <div className="workflow-actions">
+          <input
+            type="file"
+            accept=".json,application/json"
+            ref={importFileRef}
+            style={{ display: "none" }}
+            onChange={importWorkflow}
+          />
+
+          <button
+            className="import-button"
+            onClick={() => importFileRef.current.click()}
+          >
+            Import Workflow
+          </button>
+
           <button className="export-button" onClick={exportWorkflow}>
             Export Workflow
           </button>
@@ -624,7 +709,6 @@ useEffect(() => {
           >
             <Background gap={20} size={1} />
             <Controls />
-            <MiniMap />
           </ReactFlow>
         </div>
 
@@ -644,4 +728,4 @@ useEffect(() => {
   );
 }
 
-export default WorkflowEditor
+export default WorkflowEditor;

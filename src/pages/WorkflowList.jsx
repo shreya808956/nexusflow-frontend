@@ -1,7 +1,14 @@
 
 import { useState } from "react";
 import { useWorkflows } from "../workflows/WorkflowContext";
-import { Workflow, Calendar, Trash2, Search } from "lucide-react";
+import {
+  Workflow,
+  Calendar,
+  Trash2,
+  Search,
+  Eye,
+  X,
+} from "lucide-react";
 
 function WorkflowList({ onOpenWorkflow }) {
   const {
@@ -14,6 +21,7 @@ function WorkflowList({ onOpenWorkflow }) {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
+  const [previewWorkflow, setPreviewWorkflow] = useState(null);
   const totalWorkflows = workflows.length;
 
 const totalNodes = workflows.reduce(
@@ -127,7 +135,17 @@ const totalConnections = workflows.reduce(
                 <Workflow size={25} />
               </div>
 
-              <h3>{workflow.name}</h3>
+              <div className="workflow-card-title">
+  <h3>{workflow.name}</h3>
+
+  <span
+    className={`workflow-status ${
+      workflow.nodes.length > 0 ? "configured" : "empty"
+    }`}
+  >
+    {workflow.nodes.length > 0 ? "Configured" : "Empty"}
+  </span>
+</div>
 
               <p>
   <Calendar size={15} />
@@ -148,6 +166,12 @@ const totalConnections = workflows.reduce(
                 <span>{workflow.nodes.length} Nodes</span>
 
                 <div className="workflow-card-actions">
+                  <button
+                 onClick={() => setPreviewWorkflow(workflow)}
+                  >
+                 <Eye size={16} />
+                    Preview
+                 </button>
 
                   <button
                     onClick={() => {
@@ -203,9 +227,174 @@ const totalConnections = workflows.reduce(
         </div>
 
       )}
+            
+
+      {previewWorkflow && (
+        <div className="preview-overlay">
+          <div className="preview-modal">
+
+            <div className="preview-header">
+              <h2>{previewWorkflow.name}</h2>
+
+              <button
+                onClick={() => setPreviewWorkflow(null)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            
+<div className="preview-summary">
+  <p>
+    Total Nodes: {previewWorkflow.nodes.length}
+  </p>
+
+  <p>
+    Total Connections: {previewWorkflow.edges.length}
+  </p>
+
+  <p>
+    Created On:{" "}
+    {new Date(previewWorkflow.createdAt).toLocaleDateString()}
+  </p>
+
+  <p>
+    Last Updated:{" "}
+    {new Date(
+      previewWorkflow.updatedAt || previewWorkflow.createdAt
+    ).toLocaleString()}
+  </p>
+</div>
+
+
+            <h3>Workflow Nodes</h3>
+
+            {previewWorkflow.nodes.length === 0 ? (
+              <p>No nodes available in this workflow.</p>
+            ) : (
+              
+             
+previewWorkflow.nodes.map((node) => (
+  <div className="preview-node" key={node.id}>
+    <strong>
+      {node.data?.label || node.data?.name || node.id}
+    </strong>
+
+    <span
+      className={`preview-node-type ${
+        node.data?.nodeType === "sensor"
+          ? "sensor"
+          : node.data?.nodeType === "filter"
+          ? "filter"
+          : node.data?.nodeType === "alert"
+          ? "alert"
+          : "default"
+      }`}
+    >
+      {node.data?.nodeType || node.type || "Unknown"}
+    </span>
+
+    <span>ID: {node.id}</span>
+
+    <div className="preview-node-config">
+      {node.data?.nodeType === "sensor" && (
+        <>
+          <span>Sensor Type: {node.data.config?.sensorType}</span>
+          <span>Unit: {node.data.config?.unit}</span>
+          <span>
+            Sampling Interval: {node.data.config?.samplingInterval}
+          </span>
+        </>
+      )}
+
+      {node.data?.nodeType === "filter" && (
+        <>
+          <span>Operator: {node.data.config?.operator}</span>
+          <span>Threshold: {node.data.config?.threshold}</span>
+        </>
+      )}
+
+      {node.data?.nodeType === "alert" && (
+        <>
+          <span>Message: {node.data.config?.message}</span>
+          <span>Severity: {node.data.config?.severity}</span>
+        </>
+      )}
+    </div>
+  </div>
+))
+
+    
+              
+            )}
+
+            {/* Preview Footer */}
+
+<h3>Workflow Connections</h3>
+
+{previewWorkflow.edges.length === 0 ? (
+  <p>No connections available in this workflow.</p>
+) : (
+  <div className="preview-connections">
+    {previewWorkflow.edges.map((edge) => {
+      const sourceNode = previewWorkflow.nodes.find(
+        (node) => node.id === edge.source
+      );
+
+      const targetNode = previewWorkflow.nodes.find(
+        (node) => node.id === edge.target
+      );
+
+      return (
+        <div className="preview-connection" key={edge.id}>
+          <div>
+            <strong>
+              {sourceNode?.data?.label || edge.source}
+            </strong>
+          </div>
+
+          <span className="connection-arrow">↓</span>
+
+          <div>
+            <strong>
+              {targetNode?.data?.label || edge.target}
+            </strong>
+          </div>
+
+          <span className="connection-type">
+            Connection Type: {edge.type || "Default"}
+          </span>
+        </div>
+      );
+    })}
+  </div>
+)}
+
+            <div className="preview-footer">
+              <button
+                className="preview-open-button"
+                onClick={() => {
+                  openWorkflow(previewWorkflow.id);
+                  setPreviewWorkflow(null);
+                  onOpenWorkflow();
+                }}
+              >
+                Open Workflow
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+
 
     </div>
   );
 }
 
 export default WorkflowList;
+
+
+
+    
