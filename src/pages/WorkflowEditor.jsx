@@ -99,6 +99,7 @@ function WorkflowEditor() {
   );
 
   const [selectedNode, setSelectedNode] = useState(null);
+  const [invalidNodeIds, setInvalidNodeIds] = useState([]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
     activeWorkflow?.nodes ?? initialNodes
@@ -430,12 +431,14 @@ function WorkflowEditor() {
 
   const validateWorkflow = () => {
     const errors = [];
+    const invalidNodeIds = [];
 
     if (nodes.length === 0) {
       errors.push("Workflow must contain at least one node.");
     }
 
     nodes.forEach((node) => {
+      const errorsBeforeNode = errors.length;
       const { label, nodeType, config } = node.data || {};
 
       if (!label || !label.trim()) {
@@ -444,11 +447,13 @@ function WorkflowEditor() {
 
       if (!nodeType) {
         errors.push(`Node ${node.id} is missing its node type.`);
+        invalidNodeIds.push(node.id);
         return;
       }
 
       if (!config) {
         errors.push(`Node ${node.id} is missing its configuration.`);
+        invalidNodeIds.push(node.id);
         return;
       }
 
@@ -483,7 +488,7 @@ function WorkflowEditor() {
         }
       }
 
-      if (nodeType === "alert") {
+            if (nodeType === "alert") {
         if (!config.message || !config.message.trim()) {
           errors.push(`${label}: Alert message cannot be empty.`);
         }
@@ -491,6 +496,10 @@ function WorkflowEditor() {
         if (!["Info", "Warning", "Critical"].includes(config.severity)) {
           errors.push(`${label}: Select a valid alert severity.`);
         }
+      }
+
+      if (errors.length > errorsBeforeNode) {
+        invalidNodeIds.push(node.id);
       }
     });
 
@@ -520,8 +529,24 @@ function WorkflowEditor() {
         );
       }
     });
+    // Check for nodes that are not connected to the workflow
+nodes.forEach((node) => {
+  const isConnected = edges.some(
+    (edge) =>
+      edge.source === node.id || edge.target === node.id
+  );
 
+  if (!isConnected) {
+    errors.push(
+      `${node.data.label || node.id}: Node is not connected to the workflow.`
+    );
+
+    invalidNodeIds.push(node.id);
+  }
+});
+    setInvalidNodeIds(invalidNodeIds);
     return errors;
+    
   };
 
   const exportWorkflow = () => {
@@ -692,7 +717,10 @@ function WorkflowEditor() {
       <div className="workflow-workspace">
         <div className="workflow-canvas">
           <ReactFlow
-            nodes={nodes}
+            nodes={nodes.map((node) => ({
+  ...node,
+  className: invalidNodeIds.includes(node.id) ? "invalid-node" : "",
+}))}
             nodeTypes={nodeTypes}
             edges={edges}
             edgesFocusable={true}

@@ -108,7 +108,7 @@ function PropertiesPanel({
 
            <input
               type="number"
-              min="1"
+              min="0"
               value={config.samplingInterval ?? 5}
               onFocus={onStartEditing}
               onChange={(event) =>
@@ -158,14 +158,16 @@ function PropertiesPanel({
             <input
              type="number"
              value={config.threshold ?? 30}
-             onFocus={onStartEditing}
-              onChange={(event) =>
-                onUpdateNode(selectedNode.id, {
-                  config: {
-                    threshold: Number(event.target.value),
-                  },
-                })
-              }
+             onChange={(event) =>
+  onUpdateNode(selectedNode.id, {
+    config: {
+      threshold:
+        event.target.value === ""
+          ? ""
+          : Number(event.target.value),
+    },
+  })
+}
             />
           </div>
         </>
