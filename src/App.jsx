@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import WorkflowEditor from "./pages/WorkflowEditor";
 import WorkflowList from "./pages/WorkflowList";
@@ -14,6 +14,31 @@ import "./App.css";
 function App() {
   const [activePage, setActivePage] = useState("overview");
 
+  // Backend connection status
+  const [backendStatus, setBackendStatus] = useState("Checking...");
+
+  // Check backend when frontend loads
+  useEffect(() => {
+    const checkBackend = async () => {
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/health"
+        );
+
+        if (!response.ok) {
+          throw new Error("Backend connection failed");
+        }
+
+        setBackendStatus("Connected");
+      } catch (error) {
+        console.error("Backend connection error:", error);
+        setBackendStatus("Disconnected");
+      }
+    };
+
+    checkBackend();
+  }, []);
+
   return (
     <WorkflowProvider>
       <div className="app-container">
@@ -27,13 +52,30 @@ function App() {
 
           <Navbar />
 
+          {/* Backend Connection Status */}
+          <div
+            style={{
+              padding: "8px 20px",
+              fontSize: "13px",
+              textAlign: "right",
+              color:
+                backendStatus === "Connected"
+                  ? "#22c55e"
+                  : backendStatus === "Disconnected"
+                  ? "#ef4444"
+                  : "#999",
+            }}
+          >
+            Backend: {backendStatus}
+          </div>
+
           {activePage === "workflows" ? (
-          <WorkflowList
-          onOpenWorkflow={() => setActivePage("overview")}
-          />
+            <WorkflowList
+              onOpenWorkflow={() => setActivePage("overview")}
+            />
           ) : (
-          <WorkflowEditor />
-)}
+            <WorkflowEditor />
+          )}
 
         </main>
 

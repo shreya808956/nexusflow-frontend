@@ -173,6 +173,76 @@ function PropertiesPanel({
         </>
       )}
 
+      {/* Threshold Configuration */}
+      {nodeType === "threshold" && (
+        <>
+          <h3 className="configuration-heading">
+            Threshold Configuration
+          </h3>
+
+          <div className="property-group">
+            <label>Sensor Field</label>
+
+            <input
+              type="text"
+              value={config.field ?? "temperature"}
+              onFocus={onStartEditing}
+              onChange={(event) =>
+                onUpdateNode(selectedNode.id, {
+                  config: {
+                    field: event.target.value,
+                  },
+                })
+              }
+              placeholder="Enter sensor field"
+            />
+          </div>
+
+          <div className="property-group">
+            <label>Comparison Operator</label>
+
+            <select
+              value={config.operator ?? ">="}
+              onFocus={onStartEditing}
+              onChange={(event) =>
+                onUpdateNode(selectedNode.id, {
+                  config: {
+                    operator: event.target.value,
+                  },
+                })
+              }
+            >
+              <option value=">">Greater than (&gt;)</option>
+              <option value="<">Less than (&lt;)</option>
+              <option value=">=">Greater than or equal (&gt;=)</option>
+              <option value="<=">Less than or equal (&lt;=)</option>
+              <option value="==">Equal to (==)</option>
+            </select>
+          </div>
+
+          <div className="property-group">
+            <label>Threshold Value</label>
+
+            <input
+              type="number"
+              value={config.value ?? 35}
+              onFocus={onStartEditing}
+              onChange={(event) =>
+                onUpdateNode(selectedNode.id, {
+                  config: {
+                    value:
+                      event.target.value === ""
+                        ? ""
+                        : Number(event.target.value),
+                  },
+                })
+              }
+            />
+          </div>
+        </>
+      )}
+
+
       {/* Alert Configuration */}
       {nodeType === "alert" && (
         <>

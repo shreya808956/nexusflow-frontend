@@ -281,11 +281,13 @@ previewWorkflow.nodes.map((node) => (
     </strong>
 
     <span
-      className={`preview-node-type ${
+            className={`preview-node-type ${
         node.data?.nodeType === "sensor"
           ? "sensor"
           : node.data?.nodeType === "filter"
           ? "filter"
+          : node.data?.nodeType === "threshold"
+          ? "threshold"
           : node.data?.nodeType === "alert"
           ? "alert"
           : "default"
@@ -311,6 +313,21 @@ previewWorkflow.nodes.map((node) => (
         <>
           <span>Operator: {node.data.config?.operator}</span>
           <span>Threshold: {node.data.config?.threshold}</span>
+        </>
+      )}
+            {node.data?.nodeType === "threshold" && (
+        <>
+          <span>
+            Sensor Field: {node.data.config?.field}
+          </span>
+
+          <span>
+            Operator: {node.data.config?.operator}
+          </span>
+
+          <span>
+            Threshold Value: {node.data.config?.value}
+          </span>
         </>
       )}
 

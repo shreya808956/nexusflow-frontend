@@ -19,6 +19,7 @@ import "../styles/workflow.css";
 import SensorNode from "../nodes/SensorNode";
 import FilterNode from "../nodes/FilterNode";
 import AlertNode from "../nodes/AlertNode";
+import ThresholdNode from "../nodes/ThresholdNode";
 
 const initialNodes = [
   {
@@ -48,22 +49,38 @@ const initialNodes = [
       },
     },
   },
+  
+   
+  {
+    id: "threshold-1",
+    type: "threshold",
+    position: { x: 700, y: 140 },
+    data: {
+      label: "Temperature Threshold",
+      nodeType: "threshold",
+      config: {
+        field: "temperature",
+        operator: ">=",
+        value: 35,
+      },
+    },
+  },
   {
     id: "alert-1",
     type: "alert",
-    position: { x: 700, y: 140 },
+    position: { x: 1000, y: 140 },
     data: {
       label: "Alert Notification",
       nodeType: "alert",
       config: {
         message: "Temperature exceeded the safe limit!",
         severity: "Warning",
-      },
+            },
     },
   },
 ];
-const initialEdges=[
- 
+
+const initialEdges = [
   {
     id: "edge-1",
     source: "sensor-1",
@@ -73,17 +90,24 @@ const initialEdges=[
   {
     id: "edge-2",
     source: "filter-1",
+    target: "threshold-1",
+    animated: true,
+  },
+  {
+    id: "edge-3",
+    source: "threshold-1",
     target: "alert-1",
     animated: true,
   },
 ];
 
+
 const nodeTypes = {
   sensor: SensorNode,
   filter: FilterNode,
+  threshold: ThresholdNode,
   alert: AlertNode,
 };
-
 const STORAGE_KEY = "nexusflow-workflow";
 
 function WorkflowEditor() {
@@ -110,7 +134,7 @@ function WorkflowEditor() {
   );
 
   const [nodeCounter, setNodeCounter] = useState(
-    activeWorkflow?.nodeCounter ?? 2
+    activeWorkflow?.nodeCounter ?? 3
   );
 
   const historyRef = useRef({
@@ -241,9 +265,10 @@ function WorkflowEditor() {
       const sourceType = sourceNode.data.nodeType;
       const targetType = targetNode.data.nodeType;
 
-      return (
+           return (
         (sourceType === "sensor" && targetType === "filter") ||
-        (sourceType === "filter" && targetType === "alert")
+        (sourceType === "filter" && targetType === "threshold") ||
+        (sourceType === "threshold" && targetType === "alert")
       );
     },
     [nodes]
@@ -327,12 +352,18 @@ function WorkflowEditor() {
                   operator: ">",
                   threshold: 30,
                 }
-              : nodeName === "Alert"
+                            : nodeName === "Threshold"
                 ? {
-                    message: "Temperature exceeded the safe limit!",
-                    severity: "Warning",
+                    field: "temperature",
+                    operator: ">=",
+                    value: 35,
                   }
-                : {},
+                : nodeName === "Alert"
+                  ? {
+                      message: "Temperature exceeded the safe limit!",
+                      severity: "Warning",
+                    }
+                  : {},
       },
     };
 
@@ -488,6 +519,27 @@ function WorkflowEditor() {
         }
       }
 
+      if (nodeType === "threshold") {
+        const validOperators = [">", "<", ">=", "<=", "=="];
+
+        if (!config.field || !config.field.trim()) {
+          errors.push(`${label}: Sensor field is required.`);
+        }
+
+        if (!validOperators.includes(config.operator)) {
+          errors.push(`${label}: Select a valid threshold operator.`);
+        }
+
+        if (
+          config.value === "" ||
+          config.value === null ||
+          !Number.isFinite(Number(config.value))
+        ) {
+          errors.push(`${label}: Enter a valid threshold value.`);
+        }
+      }
+
+
             if (nodeType === "alert") {
         if (!config.message || !config.message.trim()) {
           errors.push(`${label}: Alert message cannot be empty.`);
@@ -519,9 +571,10 @@ function WorkflowEditor() {
       const sourceType = sourceNode.data.nodeType;
       const targetType = targetNode.data.nodeType;
 
-      const validConnection =
+            const validConnection =
         (sourceType === "sensor" && targetType === "filter") ||
-        (sourceType === "filter" && targetType === "alert");
+        (sourceType === "filter" && targetType === "threshold") ||
+        (sourceType === "threshold" && targetType === "alert");
 
       if (!validConnection) {
         errors.push(
@@ -704,6 +757,12 @@ nodes.forEach((node) => {
           onClick={() => addNode("Filter")}
         >
           + Filter
+        </button>
+                <button
+          className="threshold-button"
+          onClick={() => addNode("Threshold")}
+        >
+          + Threshold
         </button>
 
         <button

@@ -89,6 +89,15 @@
   border: 1px solid #755322;
 }
 
+
+.threshold-button {
+  background: #302044;
+  color: #c4b5fd;
+  border: 1px solid #694a91;
+}
+
+
+
 .alert-button {
   background: #3c1e2b;
   color: #fb7185;
