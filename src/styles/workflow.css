@@ -96,7 +96,20 @@
   border: 1px solid #694a91;
 }
 
+.save-backend-button {
+  background: #1677ff;
+  color: #ffffff;
+  border: 1px solid #1677ff;
+  padding: 9px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
 
+.save-backend-button:hover {
+  background: #095ecb;
+}
 
 .alert-button {
   background: #3c1e2b;

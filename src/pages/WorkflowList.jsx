@@ -1,5 +1,9 @@
 
 import { useState } from "react";
+import {
+  getWorkflowsFromBackend,
+  deleteWorkflowFromBackend,
+} from "../services/workflowApi";
 import { useWorkflows } from "../workflows/WorkflowContext";
 import {
   Workflow,
@@ -10,9 +14,32 @@ import {
   X,
 } from "lucide-react";
 
+const convertBackendWorkflow = (workflow) => ({
+  ...workflow,
+  nodes: workflow.nodes.map((node) => ({
+    ...node,
+    data: {
+      label: node.data?.label || node.id,
+      nodeType: node.type,
+      config: {
+        ...(node.config || {}),
+        ...(node.type === "filter"
+          ? {
+              threshold: node.config?.value,
+            }
+          : {}),
+      },
+    },
+  })),
+  edges: workflow.edges,
+  nodeCounter: 2,
+});
+
+
 function WorkflowList({ onOpenWorkflow }) {
   const {
     workflows,
+    setWorkflows,
     deleteWorkflow,
     openWorkflow,
     renameWorkflow,
@@ -20,6 +47,56 @@ function WorkflowList({ onOpenWorkflow }) {
   } = useWorkflows();
 
   const [searchTerm, setSearchTerm] = useState("");
+
+const refreshFromBackend = async () => {
+  try {
+    const backendWorkflows = await getWorkflowsFromBackend();
+
+    const convertedWorkflows = backendWorkflows.map(
+      convertBackendWorkflow
+    );
+
+    setWorkflows((currentWorkflows) => {
+      const backendIds = new Set(
+        convertedWorkflows.map((workflow) => workflow.id)
+      );
+
+      const localOnlyWorkflows = currentWorkflows.filter(
+        (workflow) => !backendIds.has(workflow.id)
+      );
+
+      return [...localOnlyWorkflows, ...convertedWorkflows];
+    });
+
+    alert("Workflows refreshed from backend successfully!");
+  } catch (error) {
+    console.error("Backend refresh error:", error);
+    alert("Failed to refresh workflows: " + error.message);
+  }
+};
+
+const handleDeleteWorkflow = async (workflow) => {
+  try {
+    const backendWorkflows = await getWorkflowsFromBackend();
+
+    const existsInBackend = backendWorkflows.some(
+      (item) => item.id === workflow.id
+    );
+
+    if (existsInBackend) {
+      await deleteWorkflowFromBackend(workflow.id);
+    }
+
+    deleteWorkflow(workflow.id);
+
+    alert("Workflow deleted successfully!");
+  } catch (error) {
+    console.error("Workflow delete error:", error);
+    alert("Failed to delete workflow: " + error.message);
+  }
+};
+
+
   const [sortOrder, setSortOrder] = useState("newest");
   const [previewWorkflow, setPreviewWorkflow] = useState(null);
   const totalWorkflows = workflows.length;
@@ -56,14 +133,22 @@ const totalConnections = workflows.reduce(
   return (
     <div className="workflow-list-page">
 
-      <div className="workflow-list-heading">
-        <div>
-          <h1>My Workflows</h1>
-          <p>Manage and organize your IoT workflows.</p>
-        </div>
+      
+<div className="workflow-list-heading">
+  <div>
+    <h1>My Workflows</h1>
+    <p>Manage and organize your IoT workflows.</p>
+  </div>
 
-        <span>{workflows.length} Workflows</span>
-      </div>
+  <div className="workflow-heading-actions">
+    <button onClick={refreshFromBackend}>
+      Refresh from Backend
+    </button>
+
+    <span>{workflows.length} Workflows</span>
+  </div>
+</div>
+
       <div className="workflow-stats">
 
   <div className="stat-card">
@@ -197,20 +282,22 @@ const totalConnections = workflows.reduce(
                     Rename
                   </button>
 
-                  <button
-                    onClick={() => {
-                      const confirmDelete = window.confirm(
-                        `Are you sure you want to delete "${workflow.name}"?`
-                      );
+                  
+<button
+  onClick={() => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to delete "${workflow.name}"?`
+    );
 
-                      if (confirmDelete) {
-                        deleteWorkflow(workflow.id);
-                      }
-                    }}
-                  >
-                    <Trash2 size={16} />
-                    Delete
-                  </button>
+    if (confirmDelete) {
+      handleDeleteWorkflow(workflow);
+    }
+  }}
+>
+  <Trash2 size={16} />
+  Delete
+</button>
+
 
                   <button
                     onClick={() => duplicateWorkflow(workflow.id)}

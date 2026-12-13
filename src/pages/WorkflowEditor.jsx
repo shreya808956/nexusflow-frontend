@@ -1,6 +1,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkflows } from "../workflows/WorkflowContext";
+import {
+  saveWorkflowToBackend,
+  updateWorkflowOnBackend,
+  getWorkflowsFromBackend,
+} from "../services/workflowApi";
 
 import {
   ReactFlow,
@@ -117,6 +122,8 @@ function WorkflowEditor() {
     setWorkflows,
     setActiveWorkflowId,
   } = useWorkflows();
+  console.log("Active Workflow ID:", activeWorkflowId);
+  console.log("Workflows Array:", workflows);
 
   const activeWorkflow = workflows.find(
     (workflow) => workflow.id === activeWorkflowId
@@ -602,6 +609,88 @@ nodes.forEach((node) => {
     
   };
 
+
+const saveToBackend = async () => {
+  const errors = validateWorkflow();
+
+  if (errors.length > 0) {
+    alert(
+      "Workflow validation failed:\n\n" +
+        errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
+    );
+    return;
+  }
+
+  const activeWorkflow = workflows.find(
+    (workflow) => workflow.id === activeWorkflowId
+  );
+
+  if (!activeWorkflow) {
+    alert("No active workflow found.");
+    return;
+  }
+
+  const backendNodes = nodes.map(({ id, type, position, data }) => {
+    const config = { ...(data.config || {}) };
+
+    if (type === "filter") {
+      config.field = config.field || "temperature";
+      config.value = Number(config.threshold ?? 30);
+      delete config.threshold;
+    }
+
+    return {
+      id,
+      type,
+      position,
+      config,
+    };
+  });
+
+  const backendEdges = edges.map(({ id, source, target }) => ({
+    id,
+    source,
+    target,
+  }));
+
+  const workflowData = {
+    id: activeWorkflow.id,
+    name: activeWorkflow.name,
+    nodes: backendNodes,
+    edges: backendEdges,
+    createdAt: activeWorkflow.createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    const backendWorkflows = await getWorkflowsFromBackend();
+
+    const existingWorkflow = backendWorkflows.find(
+      (workflow) => workflow.id === activeWorkflow.id
+    );
+
+    let result;
+
+    if (existingWorkflow) {
+      result = await updateWorkflowOnBackend(
+        activeWorkflow.id,
+        workflowData
+      );
+
+      alert("Workflow updated in backend successfully!");
+    } else {
+      result = await saveWorkflowToBackend(workflowData);
+
+      alert("Workflow saved to backend successfully!");
+    }
+
+  } catch (error) {
+    alert("Backend operation failed: " + error.message);
+    console.error(error);
+  }
+};
+
+
   const exportWorkflow = () => {
     const errors = validateWorkflow();
 
@@ -734,6 +823,12 @@ nodes.forEach((node) => {
 
           <button className="export-button" onClick={exportWorkflow}>
             Export Workflow
+          </button>
+          <button
+              className="save-backend-button"
+               onClick={saveToBackend}
+              >
+              Save to Backend
           </button>
 
           <button className="reset-button" onClick={resetWorkflow}>
