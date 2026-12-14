@@ -610,14 +610,16 @@ nodes.forEach((node) => {
   };
 
 
-const saveToBackend = async () => {
+const saveToBackend = async (showAlerts = true) => {
   const errors = validateWorkflow();
 
   if (errors.length > 0) {
-    alert(
-      "Workflow validation failed:\n\n" +
-        errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
-    );
+    if (showAlerts) {
+      alert(
+        "Workflow validation failed:\n\n" +
+          errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
+      );
+    }
     return;
   }
 
@@ -626,7 +628,9 @@ const saveToBackend = async () => {
   );
 
   if (!activeWorkflow) {
-    alert("No active workflow found.");
+    if (showAlerts) {
+      alert("No active workflow found.");
+    }
     return;
   }
 
@@ -639,12 +643,7 @@ const saveToBackend = async () => {
       delete config.threshold;
     }
 
-    return {
-      id,
-      type,
-      position,
-      config,
-    };
+    return { id, type, position, config };
   });
 
   const backendEdges = edges.map(({ id, source, target }) => ({
@@ -669,27 +668,41 @@ const saveToBackend = async () => {
       (workflow) => workflow.id === activeWorkflow.id
     );
 
-    let result;
-
     if (existingWorkflow) {
-      result = await updateWorkflowOnBackend(
+      await updateWorkflowOnBackend(
         activeWorkflow.id,
         workflowData
       );
 
-      alert("Workflow updated in backend successfully!");
+      if (showAlerts) {
+        alert("Workflow updated in backend successfully!");
+      }
     } else {
-      result = await saveWorkflowToBackend(workflowData);
+      await saveWorkflowToBackend(workflowData);
 
-      alert("Workflow saved to backend successfully!");
+      if (showAlerts) {
+        alert("Workflow saved to backend successfully!");
+      }
     }
-
   } catch (error) {
-    alert("Backend operation failed: " + error.message);
+    if (showAlerts) {
+      alert("Backend operation failed: " + error.message);
+    }
     console.error(error);
   }
 };
+// Automatically save valid workflow changes to the backend.
+useEffect(() => {
+  if (!activeWorkflowId) {
+    return;
+  }
 
+  const timer = setTimeout(() => {
+    saveToBackend(false);
+  }, 1500);
+
+  return () => clearTimeout(timer);
+}, [nodes, edges, activeWorkflowId]);
 
   const exportWorkflow = () => {
     const errors = validateWorkflow();
