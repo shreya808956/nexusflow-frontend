@@ -1,5 +1,6 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { getWorkflowsFromBackend } from "../services/workflowApi";
 
 const WorkflowContext = createContext();
 
@@ -10,6 +11,25 @@ export const useWorkflows = () => {
 const WORKFLOWS_STORAGE_KEY = "nexusflow-workflows";
 const ACTIVE_WORKFLOW_KEY = "nexusflow-active-workflow";
 const LEGACY_MIGRATION_KEY = "nexusflow-legacy-migrated";
+// Convert backend workflows into frontend React Flow format
+const convertBackendWorkflow = (workflow) => ({
+  ...workflow,
+  nodes: workflow.nodes.map((node) => ({
+    ...node,
+    data: {
+      label: node.data?.label || node.id,
+      nodeType: node.type,
+      config: {
+        ...(node.config || {}),
+        ...(node.type === "filter"
+          ? { threshold: node.config?.value }
+          : {}),
+      },
+    },
+  })),
+  edges: workflow.edges || [],
+  nodeCounter: 2,
+});
 
 // Load workflows and preserve the previously saved workflow
 const loadWorkflows = () => {
@@ -74,6 +94,53 @@ export function WorkflowProvider({ children }) {
   const [activeWorkflowId, setActiveWorkflowId] = useState(() => {
     return localStorage.getItem(ACTIVE_WORKFLOW_KEY) || null;
   });
+  const [backendSyncVersion, setBackendSyncVersion] = useState(0);
+
+  // Automatically load workflows from the backend when the app starts
+  useEffect(() => {
+    const loadBackendWorkflows = async () => {
+      try {
+        const backendWorkflows = await getWorkflowsFromBackend();
+
+        const convertedWorkflows = backendWorkflows.map(
+          convertBackendWorkflow
+        );
+
+        setWorkflows((currentWorkflows) => {
+          const mergedWorkflows = [...currentWorkflows];
+
+          convertedWorkflows.forEach((backendWorkflow) => {
+            const existingIndex = mergedWorkflows.findIndex(
+              (workflow) => workflow.id === backendWorkflow.id
+            );
+
+            if (existingIndex !== -1) {
+              mergedWorkflows[existingIndex] = backendWorkflow;
+            } else {
+              mergedWorkflows.push(backendWorkflow);
+            }
+          });
+
+          return mergedWorkflows;
+        });
+
+        setActiveWorkflowId((currentId) => {
+          if (currentId) {
+            return currentId;
+          }
+
+          return convertedWorkflows[0]?.id ?? null;
+        });
+        setBackendSyncVersion((version) => version + 1);
+        console.log("Backend workflows loaded successfully!");
+      } catch (error) {
+        console.error("Could not load backend workflows:", error);
+      }
+    };
+
+    loadBackendWorkflows();
+  }, []);
+
 
   // Save all workflows
   useEffect(() => {
@@ -188,6 +255,7 @@ const duplicateWorkflow = (workflowId) => {
         setWorkflows,
         activeWorkflowId,
         setActiveWorkflowId,
+        backendSyncVersion,
         createWorkflow,
         openWorkflow,
         deleteWorkflow,

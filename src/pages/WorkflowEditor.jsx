@@ -116,12 +116,13 @@ const nodeTypes = {
 const STORAGE_KEY = "nexusflow-workflow";
 
 function WorkflowEditor() {
-  const {
-    workflows,
-    activeWorkflowId,
-    setWorkflows,
-    setActiveWorkflowId,
-  } = useWorkflows();
+ const {
+  workflows,
+  activeWorkflowId,
+  setWorkflows,
+  setActiveWorkflowId,
+  backendSyncVersion,
+} = useWorkflows();
   console.log("Active Workflow ID:", activeWorkflowId);
   console.log("Workflows Array:", workflows);
 
@@ -170,7 +171,7 @@ function WorkflowEditor() {
       past: [],
       future: [],
     };
-  }, [activeWorkflowId]);
+  }, [activeWorkflowId, backendSyncVersion]);
 
   // Automatically save changes to the active workflow.
   useEffect(() => {
