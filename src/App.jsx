@@ -16,28 +16,32 @@ function App() {
 
   // Backend connection status
   const [backendStatus, setBackendStatus] = useState("Checking...");
+  
+// Check backend connection every 5 seconds
+useEffect(() => {
+  const checkBackend = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/health"
+      );
 
-  // Check backend when frontend loads
-  useEffect(() => {
-    const checkBackend = async () => {
-      try {
-        const response = await fetch(
-          "http://localhost:5000/api/health"
-        );
-
-        if (!response.ok) {
-          throw new Error("Backend connection failed");
-        }
-
-        setBackendStatus("Connected");
-      } catch (error) {
-        console.error("Backend connection error:", error);
-        setBackendStatus("Disconnected");
+      if (!response.ok) {
+        throw new Error("Backend connection failed");
       }
-    };
 
-    checkBackend();
-  }, []);
+      setBackendStatus("Connected");
+    } catch (error) {
+      setBackendStatus("Disconnected");
+      console.error("Backend connection error:", error);
+    }
+  };
+
+  checkBackend();
+
+  const interval = setInterval(checkBackend, 5000);
+
+  return () => clearInterval(interval);
+}, []);
 
   return (
     <WorkflowProvider>
