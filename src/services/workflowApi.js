@@ -1,100 +1,79 @@
 
 const API_BASE_URL = "http://localhost:5000/api";
 
-// Save a new workflow to the backend
+// Reusable API request helper with a 10-second timeout
+const apiRequest = async (url, options = {}) => {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 10000);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || `Request failed with status ${response.status}`
+      );
+    }
+
+    return result;
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(
+        "Backend request timed out. Please try again."
+      );
+    }
+
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Unable to connect to the backend. Please check your connection."
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+// Save a new workflow
 export const saveWorkflowToBackend = async (workflow) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/workflows`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(workflow),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Failed to save workflow."
-      );
-    }
-
-    return result;
-  } catch (error) {
-    console.error("Backend save error:", error);
-    throw error;
-  }
+  return apiRequest(`${API_BASE_URL}/workflows`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(workflow),
+  });
 };
 
-// Update an existing workflow in the backend
+// Update an existing workflow
 export const updateWorkflowOnBackend = async (id, workflow) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/workflows/${id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(workflow),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Failed to update workflow."
-      );
-    }
-
-    return result;
-  } catch (error) {
-    console.error("Backend update error:", error);
-    throw error;
-  }
+  return apiRequest(`${API_BASE_URL}/workflows/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(workflow),
+  });
 };
 
-// Get all workflows from the backend
+// Get all workflows
 export const getWorkflowsFromBackend = async () => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/workflows`);
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Failed to fetch workflows."
-      );
-    }
-
-    return result.data;
-  } catch (error) {
-    console.error("Backend fetch error:", error);
-    throw error;
-  }
+  const result = await apiRequest(`${API_BASE_URL}/workflows`);
+  return result.data;
 };
 
-// Delete a workflow from the backend
+// Delete a workflow
 export const deleteWorkflowFromBackend = async (id) => {
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/workflows/${id}`,
-      {
-        method: "DELETE",
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Failed to delete workflow."
-      );
-    }
-
-    return result;
-  } catch (error) {
-    console.error("Backend delete error:", error);
-    throw error;
-  }
+  return apiRequest(`${API_BASE_URL}/workflows/${id}`, {
+    method: "DELETE",
+  });
 };
-
