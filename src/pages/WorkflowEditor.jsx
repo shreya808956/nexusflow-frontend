@@ -709,7 +709,7 @@ useEffect(() => {
   }, 1500);
 
   return () => clearTimeout(timer);
-}, [nodes, edges, activeWorkflowId]);
+}, [nodes, edges, activeWorkflowId, activeWorkflow?.name]);
 
   const exportWorkflow = () => {
     const errors = validateWorkflow();

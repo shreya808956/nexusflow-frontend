@@ -1,6 +1,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { getWorkflowsFromBackend } from "../services/workflowApi";
+import {
+  getWorkflowsFromBackend,
+  updateWorkflowOnBackend,
+} from "../services/workflowApi";
 
 const WorkflowContext = createContext();
 
@@ -203,24 +206,79 @@ export function WorkflowProvider({ children }) {
     }
   };
   // Rename an existing workflow
-const renameWorkflow = (workflowId, newName) => {
+  const renameWorkflow = async (workflowId, newName) => {
   const trimmedName = newName.trim();
 
   if (!trimmedName) {
     return;
   }
 
+  const workflowToRename = workflows.find(
+    (workflow) => workflow.id === workflowId
+  );
+
+  if (!workflowToRename) {
+    return;
+  }
+
+  const updatedWorkflow = {
+    ...workflowToRename,
+    name: trimmedName,
+    updatedAt: new Date().toISOString(),
+  };
+
+  // Update frontend state
   setWorkflows((currentWorkflows) =>
     currentWorkflows.map((workflow) =>
-      workflow.id === workflowId
-        ? {
-            ...workflow,
-            name: trimmedName,
-            updatedAt: new Date().toISOString(),
-          }
-        : workflow
+      workflow.id === workflowId ? updatedWorkflow : workflow
     )
   );
+
+  // Update the backend
+    
+  try {
+    const backendWorkflows = await getWorkflowsFromBackend();
+
+    const existsInBackend = backendWorkflows.some(
+      (workflow) => workflow.id === workflowId
+    );
+
+    if (existsInBackend) {
+      const backendNodes = updatedWorkflow.nodes.map(
+        ({ id, type, position, data }) => {
+          const config = { ...(data.config || {}) };
+
+          if (type === "filter") {
+            config.field = config.field || "temperature";
+            config.value = Number(config.threshold ?? 30);
+            delete config.threshold;
+          }
+
+          return {
+            id,
+            type,
+            position,
+            label: data.label,
+            config,
+          };
+        }
+      );
+
+      const backendWorkflowData = {
+        ...updatedWorkflow,
+        nodes: backendNodes,
+        edges: updatedWorkflow.edges.map(
+          ({ id, source, target }) => ({ id, source, target })
+        ),
+      };
+
+      await updateWorkflowOnBackend(workflowId, backendWorkflowData);
+
+      console.log("Workflow renamed in backend successfully!");
+    }
+  } catch (error) {
+    console.error("Could not rename workflow in backend:", error);
+  }
 };
 // Duplicate an existing workflow
 const duplicateWorkflow = (workflowId) => {
@@ -231,6 +289,7 @@ const duplicateWorkflow = (workflowId) => {
   if (!originalWorkflow) {
     return;
   }
+
 
   const newWorkflow = {
     ...originalWorkflow,
