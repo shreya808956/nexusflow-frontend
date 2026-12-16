@@ -756,6 +756,107 @@ useEffect(() => {
   };
 
   // Import workflow from a JSON file.
+
+const validateImportedWorkflow = (data) => {
+  const errors = [];
+
+  const supportedTypes = [
+    "sensor",
+    "filter",
+    "threshold",
+    "alert",
+  ];
+
+  if (!Array.isArray(data.nodes) || data.nodes.length === 0) {
+    errors.push("Workflow must contain at least one node.");
+  }
+
+  if (!Array.isArray(data.edges)) {
+    errors.push("Workflow connections must be an array.");
+  }
+
+  if (errors.length > 0) {
+    return errors;
+  }
+
+  const nodeIds = new Set();
+
+  data.nodes.forEach((node) => {
+    if (!node.id || !node.type) {
+      errors.push("Every node must have an ID and type.");
+      return;
+    }
+
+    if (nodeIds.has(node.id)) {
+      errors.push(`Duplicate node ID: ${node.id}`);
+    }
+
+    nodeIds.add(node.id);
+
+    if (!supportedTypes.includes(node.type)) {
+      errors.push(`Unsupported node type: ${node.type}`);
+    }
+
+    if (
+      !node.position ||
+      !Number.isFinite(node.position.x) ||
+      !Number.isFinite(node.position.y)
+    ) {
+      errors.push(`Invalid position for node: ${node.id}`);
+    }
+  });
+
+  const edgeIds = new Set();
+
+  data.edges.forEach((edge) => {
+    if (!edge.id || !edge.source || !edge.target) {
+      errors.push("Every connection must have an ID, source and target.");
+      return;
+    }
+
+    if (edgeIds.has(edge.id)) {
+      errors.push(`Duplicate connection ID: ${edge.id}`);
+    }
+
+    edgeIds.add(edge.id);
+
+    if (
+      !nodeIds.has(edge.source) ||
+      !nodeIds.has(edge.target)
+    ) {
+      errors.push(`Invalid connection: ${edge.id}`);
+    }
+
+    if (edge.source === edge.target) {
+      errors.push(`A node cannot connect to itself: ${edge.id}`);
+    }
+    // Validate the correct workflow node sequence.
+const sourceNode = data.nodes.find(
+  (node) => node.id === edge.source
+);
+
+const targetNode = data.nodes.find(
+  (node) => node.id === edge.target
+);
+
+if (sourceNode && targetNode) {
+  const allowedNextType = {
+    sensor: "filter",
+    filter: "threshold",
+    threshold: "alert",
+  };
+
+  if (allowedNextType[sourceNode.type] !== targetNode.type) {
+    errors.push(
+      `Invalid connection sequence: ${sourceNode.type} cannot connect to ${targetNode.type}.`
+    );
+  }
+}
+  });
+
+  return errors;
+};
+
   const importWorkflow = (event) => {
     const file = event.target.files[0];
 
@@ -770,13 +871,14 @@ useEffect(() => {
         const importedData = JSON.parse(e.target.result);
 
         // Check whether the JSON contains valid workflow data.
-        if (
-          !Array.isArray(importedData.nodes) ||
-          !Array.isArray(importedData.edges)
-        ) {
-          throw new Error("Invalid workflow file format.");
-        }
+        // Validate imported workflow data.
+const validationErrors = validateImportedWorkflow(importedData);
 
+if (validationErrors.length > 0) {
+  throw new Error(
+    validationErrors.join("\n")
+  );
+}
         // Create a new workflow using the imported data.
         const newWorkflow = {
           id: crypto.randomUUID(),
@@ -797,10 +899,9 @@ useEffect(() => {
 
         alert("Workflow imported successfully!");
       } catch (error) {
-        alert(
-          "Unable to import workflow. Please select a valid JSON file."
-        );
-
+       alert(
+  "Unable to import workflow:\n\n" + error.message
+);
         console.error("Import error:", error);
       }
 
