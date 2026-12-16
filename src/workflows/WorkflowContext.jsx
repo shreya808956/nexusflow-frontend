@@ -17,7 +17,7 @@ const convertBackendWorkflow = (workflow) => ({
   nodes: workflow.nodes.map((node) => ({
     ...node,
     data: {
-      label: node.data?.label || node.id,
+      label: node.label || node.data?.label || node.id,
       nodeType: node.type,
       config: {
         ...(node.config || {}),

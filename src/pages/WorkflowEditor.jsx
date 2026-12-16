@@ -644,7 +644,13 @@ const saveToBackend = async (showAlerts = true) => {
       delete config.threshold;
     }
 
-    return { id, type, position, config };
+    return {
+  id,
+  type,
+  position,
+  label: data.label,
+  config,
+};
   });
 
   const backendEdges = edges.map(({ id, source, target }) => ({
