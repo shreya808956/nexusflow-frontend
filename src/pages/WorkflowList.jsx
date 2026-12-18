@@ -12,6 +12,7 @@ import {
   Search,
   Eye,
   X,
+  RefreshCw,
 } from "lucide-react";
 
 const convertBackendWorkflow = (workflow) => ({
@@ -141,9 +142,13 @@ const totalConnections = workflows.reduce(
   </div>
 
   <div className="workflow-heading-actions">
-    <button onClick={refreshFromBackend}>
-      Refresh from Backend
-    </button>
+    <button
+  className="refresh-backend-btn"
+  onClick={refreshFromBackend}
+>
+  <RefreshCw size={16} />
+  Refresh from Backend
+</button>
 
     <span>{workflows.length} Workflows</span>
   </div>
