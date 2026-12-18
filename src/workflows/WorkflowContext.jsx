@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
   getWorkflowsFromBackend,
   updateWorkflowOnBackend,
+  saveWorkflowToBackend,
 } from "../services/workflowApi";
 
 const WorkflowContext = createContext();
@@ -281,7 +282,7 @@ export function WorkflowProvider({ children }) {
   }
 };
 // Duplicate an existing workflow
-const duplicateWorkflow = (workflowId) => {
+const duplicateWorkflow = async (workflowId) => {
   const originalWorkflow = workflows.find(
     (workflow) => workflow.id === workflowId
   );
@@ -289,7 +290,6 @@ const duplicateWorkflow = (workflowId) => {
   if (!originalWorkflow) {
     return;
   }
-
 
   const newWorkflow = {
     ...originalWorkflow,
@@ -301,12 +301,51 @@ const duplicateWorkflow = (workflowId) => {
     updatedAt: new Date().toISOString(),
   };
 
+  // Add duplicate to frontend
   setWorkflows((currentWorkflows) => [
     ...currentWorkflows,
     newWorkflow,
   ]);
-};
 
+  // Save duplicate to backend if it is a valid workflow
+  try {
+    if (newWorkflow.nodes.length >= 2 && newWorkflow.edges.length >= 1) {
+      const backendNodes = newWorkflow.nodes.map(
+        ({ id, type, position, data }) => {
+          const config = { ...(data.config || {}) };
+
+          if (type === "filter") {
+            config.field = config.field || "temperature";
+            config.value = Number(config.threshold ?? 30);
+            delete config.threshold;
+          }
+
+          return {
+            id,
+            type,
+            position,
+            label: data.label,
+            config,
+          };
+        }
+      );
+
+      const backendWorkflowData = {
+        ...newWorkflow,
+        nodes: backendNodes,
+        edges: newWorkflow.edges.map(
+          ({ id, source, target }) => ({ id, source, target })
+        ),
+      };
+
+      await saveWorkflowToBackend(backendWorkflowData);
+
+      console.log("Duplicated workflow saved to backend!");
+    }
+  } catch (error) {
+    console.error("Could not save duplicated workflow:", error);
+  }
+};
   return (
     <WorkflowContext.Provider
       value={{
