@@ -25,6 +25,7 @@ import SensorNode from "../nodes/SensorNode";
 import FilterNode from "../nodes/FilterNode";
 import AlertNode from "../nodes/AlertNode";
 import ThresholdNode from "../nodes/ThresholdNode";
+import MovingAverageNode from "../nodes/MovingAverageNode";
 
 const initialNodes = [
   {
@@ -110,6 +111,7 @@ const initialEdges = [
 const nodeTypes = {
   sensor: SensorNode,
   filter: FilterNode,
+  movingAverage: MovingAverageNode,
   threshold: ThresholdNode,
   alert: AlertNode,
 };
@@ -273,11 +275,14 @@ function WorkflowEditor() {
       const sourceType = sourceNode.data.nodeType;
       const targetType = targetNode.data.nodeType;
 
-           return (
-        (sourceType === "sensor" && targetType === "filter") ||
-        (sourceType === "filter" && targetType === "threshold") ||
-        (sourceType === "threshold" && targetType === "alert")
-      );
+        return (
+  (sourceType === "sensor" && targetType === "filter") ||
+  (sourceType === "sensor" && targetType === "movingAverage") ||
+  (sourceType === "filter" && targetType === "threshold") ||
+  (sourceType === "filter" && targetType === "movingAverage") ||
+  (sourceType === "movingAverage" && targetType === "threshold") ||
+  (sourceType === "threshold" && targetType === "alert")
+);
     },
     [nodes]
   );
@@ -338,16 +343,21 @@ function WorkflowEditor() {
   };
 
   const addNode = (nodeName) => {
+    const nodeType =
+  nodeName === "Moving Average"
+    ? "movingAverage"
+    : nodeName.toLowerCase();
     const newNode = {
-      id: `${nodeName.toLowerCase()}-${nodeCounter}`,
-      type: nodeName.toLowerCase(),
+      id: `${nodeType}-${nodeCounter}`,
+type: nodeType,
+nodeType: nodeType,
       position: {
         x: 180 + nodeCounter * 40,
         y: 320 + nodeCounter * 25,
       },
       data: {
-        label: `${nodeName} ${nodeCounter}`,
-        nodeType: nodeName.toLowerCase(),
+  label: `${nodeName} ${nodeCounter}`,
+  nodeType: nodeType,
         config:
           nodeName === "Sensor"
             ? {
@@ -366,6 +376,11 @@ function WorkflowEditor() {
                     operator: ">=",
                     value: 35,
                   }
+                  : nodeName === "Moving Average"
+  ? {
+      field: "temperature",
+      windowSize: 5,
+    }
                 : nodeName === "Alert"
                   ? {
                       message: "Temperature exceeded the safe limit!",
@@ -547,6 +562,23 @@ function WorkflowEditor() {
         }
       }
 
+      if (nodeType === "movingAverage") {
+        if (!config.field || !config.field.trim()) {
+          errors.push(`${label}: Sensor field is required.`);
+        }
+
+        if (
+          config.windowSize === "" ||
+          !Number.isInteger(Number(config.windowSize)) ||
+          Number(config.windowSize) < 1 ||
+          Number(config.windowSize) > 1000
+        ) {
+          errors.push(
+            `${label}: Window size must be an integer between 1 and 1000.`
+          );
+        }
+      }
+
 
             if (nodeType === "alert") {
         if (!config.message || !config.message.trim()) {
@@ -579,10 +611,13 @@ function WorkflowEditor() {
       const sourceType = sourceNode.data.nodeType;
       const targetType = targetNode.data.nodeType;
 
-            const validConnection =
-        (sourceType === "sensor" && targetType === "filter") ||
-        (sourceType === "filter" && targetType === "threshold") ||
-        (sourceType === "threshold" && targetType === "alert");
+const validConnection =
+  (sourceType === "sensor" && targetType === "filter") ||
+  (sourceType === "sensor" && targetType === "movingAverage") ||
+  (sourceType === "filter" && targetType === "threshold") ||
+  (sourceType === "filter" && targetType === "movingAverage") ||
+  (sourceType === "movingAverage" && targetType === "threshold") ||
+  (sourceType === "threshold" && targetType === "alert");
 
       if (!validConnection) {
         errors.push(
@@ -974,6 +1009,12 @@ if (validationErrors.length > 0) {
         >
           + Filter
         </button>
+        <button
+  className="moving-average-button"
+  onClick={() => addNode("Moving Average")}
+>
+  + Moving Average
+</button>
                 <button
           className="threshold-button"
           onClick={() => addNode("Threshold")}

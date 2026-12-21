@@ -180,23 +180,28 @@ function PropertiesPanel({
             Threshold Configuration
           </h3>
 
-          <div className="property-group">
-            <label>Sensor Field</label>
+         <div className="property-group">
+  <label>Sensor Field</label>
 
-            <input
-              type="text"
-              value={config.field ?? "temperature"}
-              onFocus={onStartEditing}
-              onChange={(event) =>
-                onUpdateNode(selectedNode.id, {
-                  config: {
-                    field: event.target.value,
-                  },
-                })
-              }
-              placeholder="Enter sensor field"
-            />
-          </div>
+  <select
+    value={config.field ?? "temperature"}
+    onFocus={onStartEditing}
+    onChange={(event) =>
+      onUpdateNode(selectedNode.id, {
+        config: {
+          field: event.target.value,
+        },
+      })
+    }
+  >
+    <option value="temperature">Temperature</option>
+    <option value="humidity">Humidity</option>
+    <option value="pressure">Pressure</option>
+    <option value="temperatureMovingAverage">
+      Temperature Moving Average
+    </option>
+  </select>
+</div>
 
           <div className="property-group">
             <label>Comparison Operator</label>
@@ -241,6 +246,65 @@ function PropertiesPanel({
           </div>
         </>
       )}
+
+      {/* Moving Average Configuration */}
+      {nodeType === "movingAverage" && (
+        <>
+          <h3 className="configuration-heading">
+            Moving Average Configuration
+          </h3>
+
+          
+<div className="property-group">
+  <label>Sensor Field</label>
+
+  <select
+    value={config.field ?? "temperature"}
+    onFocus={onStartEditing}
+    onChange={(event) =>
+      onUpdateNode(selectedNode.id, {
+        config: {
+          field: event.target.value,
+        },
+      })
+    }
+  >
+    <option value="temperature">Temperature</option>
+    <option value="humidity">Humidity</option>
+    <option value="pressure">Pressure</option>
+  </select>
+</div>
+
+
+          <div className="property-group">
+            <label>Window Size</label>
+
+            <input
+              type="number"
+              min="1"
+              max="1000"
+              step="1"
+              value={config.windowSize ?? 5}
+              onFocus={onStartEditing}
+              onChange={(event) =>
+                onUpdateNode(selectedNode.id, {
+                  config: {
+                    windowSize:
+                      event.target.value === ""
+                        ? ""
+                        : Number(event.target.value),
+                  },
+                })
+              }
+            />
+
+            <small>
+              Number of recent readings used to calculate the average (1–1000).
+            </small>
+          </div>
+        </>
+      )}
+
 
 
       {/* Alert Configuration */}

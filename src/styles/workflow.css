@@ -89,6 +89,17 @@
   border: 1px solid #755322;
 }
 
+.moving-average-button {
+  background: #134e4a;
+  color: #5eead4;
+  border: 1px solid #0f766e;
+}
+
+.moving-average-button:hover {
+  background: #115e59;
+  border-color: #14b8a6;
+}
+
 
 .threshold-button {
   background: #302044;
