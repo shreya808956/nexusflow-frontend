@@ -800,13 +800,13 @@ useEffect(() => {
 
 const validateImportedWorkflow = (data) => {
   const errors = [];
-
-  const supportedTypes = [
-    "sensor",
-    "filter",
-    "threshold",
-    "alert",
-  ];
+const supportedTypes = [
+  "sensor",
+  "filter",
+  "movingAverage",
+  "threshold",
+  "alert",
+];
 
   if (!Array.isArray(data.nodes) || data.nodes.length === 0) {
     errors.push("Workflow must contain at least one node.");
@@ -880,19 +880,20 @@ const targetNode = data.nodes.find(
   (node) => node.id === edge.target
 );
 
-if (sourceNode && targetNode) {
-  const allowedNextType = {
-    sensor: "filter",
-    filter: "threshold",
-    threshold: "alert",
-  };
+const validConnection =
+  (sourceNode.type === "sensor" && targetNode.type === "filter") ||
+  (sourceNode.type === "sensor" && targetNode.type === "movingAverage") ||
+  (sourceNode.type === "filter" && targetNode.type === "threshold") ||
+  (sourceNode.type === "filter" && targetNode.type === "movingAverage") ||
+  (sourceNode.type === "movingAverage" && targetNode.type === "threshold") ||
+  (sourceNode.type === "threshold" && targetNode.type === "alert");
 
-  if (allowedNextType[sourceNode.type] !== targetNode.type) {
-    errors.push(
-      `Invalid connection sequence: ${sourceNode.type} cannot connect to ${targetNode.type}.`
-    );
-  }
+if (!validConnection) {
+  errors.push(
+    `Invalid connection sequence: ${sourceNode.type} cannot connect to ${targetNode.type}.`
+  );
 }
+
   });
 
   return errors;
