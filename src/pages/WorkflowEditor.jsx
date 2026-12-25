@@ -154,6 +154,7 @@ function WorkflowEditor() {
 
   const pendingWorkflowLoadRef = useRef(null);
   const importFileRef = useRef(null);
+  const reactFlowInstance = useRef(null);
 
   // Load the selected workflow whenever it changes.
   useEffect(() => {
@@ -342,7 +343,7 @@ function WorkflowEditor() {
     );
   };
 
-  const addNode = (nodeName) => {
+ const addNode = (nodeName, position = null) => {
     const nodeType =
   nodeName === "Moving Average"
     ? "movingAverage"
@@ -351,10 +352,10 @@ function WorkflowEditor() {
       id: `${nodeType}-${nodeCounter}`,
 type: nodeType,
 nodeType: nodeType,
-      position: {
-        x: 180 + nodeCounter * 40,
-        y: 320 + nodeCounter * 25,
-      },
+      position: position || {
+  x: 180 + nodeCounter * 40,
+  y: 320 + nodeCounter * 25,
+},
       data: {
   label: `${nodeName} ${nodeCounter}`,
   nodeType: nodeType,
@@ -395,7 +396,10 @@ nodeType: nodeType,
     setNodes((currentNodes) => [...currentNodes, newNode]);
     setNodeCounter((count) => count + 1);
   };
-
+const onDragStart = (event, nodeName) => {
+  event.dataTransfer.setData("application/reactflow", nodeName);
+  event.dataTransfer.effectAllowed = "move";
+};
   const resetWorkflow = () => {
     setNodes(initialNodes);
     setEdges(initialEdges);
@@ -953,7 +957,27 @@ if (validationErrors.length > 0) {
 
     reader.readAsText(file);
   };
+const onDragOver = (event) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+};
 
+const onDrop = (event) => {
+  event.preventDefault();
+
+  const nodeName = event.dataTransfer.getData("application/reactflow");
+
+  if (!nodeName || !reactFlowInstance.current) {
+    return;
+  }
+
+  const position = reactFlowInstance.current.screenToFlowPosition({
+    x: event.clientX,
+    y: event.clientY,
+  });
+
+  addNode(nodeName, position);
+};
   return (
     <div className="workflow-page">
       <div className="workflow-heading">
@@ -1000,6 +1024,8 @@ if (validationErrors.length > 0) {
         <button
           className="sensor-button"
           onClick={() => addNode("Sensor")}
+          draggable={true}
+          onDragStart={(event) => onDragStart(event, "Sensor")}
         >
           + Sensor
         </button>
@@ -1007,25 +1033,33 @@ if (validationErrors.length > 0) {
         <button
           className="filter-button"
           onClick={() => addNode("Filter")}
+          draggable={true}
+          onDragStart={(event) => onDragStart(event, "Filter")}
         >
           + Filter
         </button>
         <button
-  className="moving-average-button"
-  onClick={() => addNode("Moving Average")}
->
-  + Moving Average
-</button>
+        className="moving-average-button"
+        onClick={() => addNode("Moving Average")}
+        draggable={true}
+        onDragStart={(event) => onDragStart(event, "Moving Average")}
+        >
+        + Moving Average
+        </button>
                 <button
           className="threshold-button"
           onClick={() => addNode("Threshold")}
-        >
+          draggable={true}
+          onDragStart={(event) => onDragStart(event, "Threshold")}
+          >
           + Threshold
         </button>
 
         <button
           className="alert-button"
           onClick={() => addNode("Alert")}
+          draggable={true}
+          onDragStart={(event) => onDragStart(event, "Alert")}
         >
           + Alert
         </button>
@@ -1042,13 +1076,12 @@ if (validationErrors.length > 0) {
             edges={edges}
             edgesFocusable={true}
             elementsSelectable={true}
-            isValidConnection={isValidConnection}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onNodeClick={onNodeClick}
-            fitView
-            deleteKeyCode={null}
+            onInit={(instance) => {
+  reactFlowInstance.current = instance;
+}}
+onDragOver={onDragOver}
+onDrop={onDrop}
+            
             nodesConnectable={true}
             nodesDraggable={true}
           >
