@@ -312,6 +312,9 @@ function WorkflowEditor() {
   const onNodeClick = useCallback((event, node) => {
     setSelectedNode(node);
   }, []);
+  const onSelectionChange = useCallback(({ nodes: selectedNodes }) => {
+  setSelectedNode(selectedNodes[0] || null);
+ }, []);
 
   // Keep compatibility with the existing node name input.
   const updateNode = (nodeId, updates) => {
@@ -436,6 +439,7 @@ const onDragStart = (event, nodeName) => {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+     
       // Undo: Ctrl + Z.
       if (event.ctrlKey && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -463,7 +467,12 @@ const onDragStart = (event, nodeName) => {
       }
 
       // Delete selected edge or node.
-      if (event.key === "Delete" || event.key === "Backspace") {
+     if (
+  event.key === "Delete" ||
+  event.key === "Backspace" ||
+  event.code === "Delete" ||
+  event.code === "NumpadDecimal"
+) {
         const selectedEdges = edges.filter((edge) => edge.selected);
 
         if (selectedEdges.length > 0) {
@@ -1076,11 +1085,18 @@ const onDrop = (event) => {
             edges={edges}
             edgesFocusable={true}
             elementsSelectable={true}
+            deleteKeyCode={["Delete", "Backspace"]}
+            
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={onNodeClick}
+            onSelectionChange={onSelectionChange}
             onInit={(instance) => {
-  reactFlowInstance.current = instance;
-}}
-onDragOver={onDragOver}
-onDrop={onDrop}
+            reactFlowInstance.current = instance;
+            }}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
             
             nodesConnectable={true}
             nodesDraggable={true}
