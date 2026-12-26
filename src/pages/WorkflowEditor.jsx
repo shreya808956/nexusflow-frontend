@@ -133,6 +133,7 @@ function WorkflowEditor() {
   );
 
   const [selectedNode, setSelectedNode] = useState(null);
+  const [connectionError, setConnectionError] = useState("");
   const [invalidNodeIds, setInvalidNodeIds] = useState([]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
@@ -259,35 +260,44 @@ function WorkflowEditor() {
     );
   };
 
-  const isValidConnection = useCallback(
-    (connection) => {
-      const sourceNode = nodes.find(
-        (node) => node.id === connection.source
+  
+    const isValidConnection = useCallback(
+  (connection) => {
+    const sourceNode = nodes.find(
+      (node) => node.id === connection.source
+    );
+
+    const targetNode = nodes.find(
+      (node) => node.id === connection.target
+    );
+
+    if (!sourceNode || !targetNode) {
+      return false;
+    }
+
+    const sourceType = sourceNode.data.nodeType;
+    const targetType = targetNode.data.nodeType;
+
+    const valid =
+      (sourceType === "sensor" && targetType === "filter") ||
+      (sourceType === "sensor" && targetType === "movingAverage") ||
+      (sourceType === "filter" && targetType === "threshold") ||
+      (sourceType === "filter" && targetType === "movingAverage") ||
+      (sourceType === "movingAverage" && targetType === "threshold") ||
+      (sourceType === "threshold" && targetType === "alert");
+
+    if (!valid) {
+      setConnectionError(
+        `Invalid connection: ${sourceType} cannot connect to ${targetType}.`
       );
+    } else {
+      setConnectionError("");
+    }
 
-      const targetNode = nodes.find(
-        (node) => node.id === connection.target
-      );
-
-      if (!sourceNode || !targetNode) {
-        return false;
-      }
-
-      const sourceType = sourceNode.data.nodeType;
-      const targetType = targetNode.data.nodeType;
-
-        return (
-  (sourceType === "sensor" && targetType === "filter") ||
-  (sourceType === "sensor" && targetType === "movingAverage") ||
-  (sourceType === "filter" && targetType === "threshold") ||
-  (sourceType === "filter" && targetType === "movingAverage") ||
-  (sourceType === "movingAverage" && targetType === "threshold") ||
-  (sourceType === "threshold" && targetType === "alert")
+    return valid;
+  },
+  [nodes]
 );
-    },
-    [nodes]
-  );
-
   const onConnect = useCallback(
     (connection) => {
       if (!isValidConnection(connection)) {
@@ -1105,7 +1115,11 @@ const onDrop = (event) => {
             <Controls />
           </ReactFlow>
         </div>
-
+                   {connectionError && (
+          <div className="connection-error">
+            {connectionError}
+          </div>
+        )}
         <PropertiesPanel
           selectedNode={selectedNode}
           onUpdateNode={updateNode}
