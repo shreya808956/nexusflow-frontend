@@ -135,6 +135,7 @@ function WorkflowEditor() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [connectionError, setConnectionError] = useState("");
   const [invalidNodeIds, setInvalidNodeIds] = useState([]);
+  const [validationErrors, setValidationErrors] = useState([]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
     activeWorkflow?.nodes ?? initialNodes
@@ -648,8 +649,29 @@ const validConnection =
         );
       }
     });
+    // Check for required node types
+const requiredNodeTypes = [
+  "sensor",
+  "filter",
+  "movingAverage",
+  "threshold",
+  "alert",
+];
+
+requiredNodeTypes.forEach((requiredType) => {
+  const exists = nodes.some(
+    (node) => node.data.nodeType === requiredType
+  );
+
+  if (!exists) {
+    errors.push(
+      `Required node is missing: ${requiredType}.`
+    );
+  }
+});
     // Check for nodes that are not connected to the workflow
-nodes.forEach((node) => {
+
+    nodes.forEach((node) => {
   const isConnected = edges.some(
     (edge) =>
       edge.source === node.id || edge.target === node.id
@@ -663,8 +685,9 @@ nodes.forEach((node) => {
     invalidNodeIds.push(node.id);
   }
 });
-    setInvalidNodeIds(invalidNodeIds);
-    return errors;
+   setInvalidNodeIds(invalidNodeIds);
+setValidationErrors(errors);
+return errors;
     
   };
 
@@ -1120,6 +1143,20 @@ const onDrop = (event) => {
             {connectionError}
           </div>
         )}
+       {validationErrors.length > 0 && (
+  <div className="connection-error">
+    {validationErrors.map((error, index) => (
+      <div key={index}>{error}</div>
+    ))}
+  </div>
+)}
+        {validationErrors.length > 0 && (
+  <div className="connection-error">
+    {validationErrors.map((error, index) => (
+      <div key={index}>{error}</div>
+    ))}
+  </div>
+)}
         <PropertiesPanel
           selectedNode={selectedNode}
           onUpdateNode={updateNode}
