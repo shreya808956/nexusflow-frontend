@@ -1056,3 +1056,20 @@
   display: flex;
   align-items: center;
 }
+/* Animated workflow connections */
+.react-flow__edge .react-flow__edge-path {
+  stroke: #3b82f6;
+  stroke-width: 3px;
+  stroke-dasharray: 8 6;
+  animation: workflow-flow 0.5s linear infinite;
+}
+
+@keyframes workflow-flow {
+  from {
+    stroke-dashoffset: 14;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
